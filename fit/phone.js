@@ -56,7 +56,7 @@ window.Phone = (() => {
   let later;
   const seen = { get(k) { try { return localStorage.getItem('phone.' + k + location.pathname); } catch { return '1'; } }, set(k) { try { localStorage.setItem('phone.' + k + location.pathname, '1'); } catch {} } };
   async function start() {
-    if (ios && !installed) tell('To install: tap Share, then Add to Home Screen. Keep “Open as Web App” on and tap Add. Then use the icon, because it keeps its own files.');
+    if (ios && !installed && !location.hash) tell('To install: tap Share, then Add to Home Screen. Keep “Open as Web App” on and tap Add. Then use the icon, because it keeps its own files.');
     if (installed) navigator.storage?.persist?.().catch(() => {});
     if (!navigator.serviceWorker) return;
     const sw = navigator.serviceWorker, had = !!sw.controller; let reg, asked = false, told = false, shown = false;
