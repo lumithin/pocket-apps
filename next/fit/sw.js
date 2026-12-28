@@ -1,5 +1,5 @@
 /* Keeps a complete copy of this app on the device. Each version has its own store, and saved files and settings live elsewhere, so an update never touches them. */
-const APP = 'fit', NAME = APP + '-562fa5f9f2';
+const APP = 'fit', NAME = APP + '-85857264c7';
 const FILES = {
  "fit-data.js": "a52c4f9d888fab760f7442c8d2197ba6282a087c83726254ff0e2367e546da06",
  "fonts/bodoni-moda-latin-opsz-normal.woff2": "5b38f2a5b3125d6562e82213b52f59f8abcc2e3bbd6655336e3fa07e2239643b",
@@ -8,7 +8,7 @@ const FILES = {
  "icon-192.png": "8e0a4fffc228a4f6a8b1253eb1362b974702905fbe1657bcb2bc95eb0377aa6b",
  "icon-512.png": "0fd19a5c6784b184cc4750780fa6f73709ab38d5b773efcd04dc7ee494692ac7",
  "icon-mask.png": "f360a7fa3ec3dceb88598dcffeb4aac7142b503b95a36dec1ab687f1cc4f0c9f",
- "index.html": "7f786df890b64e83705601aa5b4320def6bf858b5be761f7a6d57e45e3c323e5",
+ "index.html": "63ddedb8c160fd8c0874623e06eac33151db9ee4b82f7f5d0956ded5cf65d1a4",
  "licenses.txt": "c87600a03d8bd214073eaeda13050a01797f1cf7c50f77b71406f9b77112ee13",
  "manifest.webmanifest": "e3111444ebf3d00914966dae843ad2ce2ee8506af433cc188276c808c33b0809",
  "phone.js": "d74234f03839df3d58b43a4fdd1d27340f6b0894b7d23f75bf674dc5332f9cc8"

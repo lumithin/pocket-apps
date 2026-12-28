@@ -133,7 +133,9 @@ html{background:var(--bg)}button,a,summary,label,select{touch-action:manipulatio
 #app.setup{padding-bottom:calc(24px + env(safe-area-inset-bottom))}#app.setup:has(>.cover.full){padding-bottom:0}
 body{--lift:84px}body:not(:has(.tabs,.stick)){--lift:0px}
 body:has(.cover.full) #phonebar{top:calc(10px + env(safe-area-inset-top));bottom:auto!important}
-@media(orientation:landscape) and (max-height:480px){.tabs button{flex-direction:row;gap:8px;min-height:44px}.tabs{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}body{--lift:64px}}
+.cover:not(.full)>.in{margin-top:0;margin-bottom:auto}body[data-view=body] .cover>img{object-position:50% 5%!important}#live{top:0}
+@media(max-width:359px){.fits button{flex-basis:0;font-size:.92rem;padding:8px 1px}}
+@media(orientation:landscape) and (max-height:480px){.stage>div{align-self:start!important;padding-top:10px}.stage{min-height:0}.stage .fig{max-height:calc(100vh - 90px);width:auto}.tabs button{flex-direction:row;gap:8px;min-height:44px}.tabs{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}body{--lift:64px}}
 </style></head><body>
 <div id="app"></div><p id="live" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
 <script src="phone.js"></script>
