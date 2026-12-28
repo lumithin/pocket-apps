@@ -3,11 +3,14 @@
 const $ = i => document.getElementById(i);
 const copy = async t => { try { await navigator.clipboard.writeText(t); return true; } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} a.remove(); return ok; } };
 $('askClaude').onclick = async () => {
-  const ok = await copy(window.FitPrompt());
-  $('askSteps').hidden = false; $('askMsg').textContent = ok ? 'Copied. Now:' : 'Copying was blocked. Tap again, or type the chart in below. The steps are:';
+  const p = window.FitPrompt(), ok = await copy(p.text);
+  $('askPic').textContent = p.brand ? `Send it. Claude looks for ${p.brand}’s size chart on the web.` : 'Add your pictures of the chart and send it. To have Claude look for a brand instead, type the brand at the top first and copy again.';
+  $('askSteps').hidden = false; $('askMsg').textContent = ok ? 'Copied. Now:' : 'Copying was blocked. Tap the link again, or tap Type a chart in. The steps are:';
 };
+window.FitAsk = () => { $('more').open = true; $('chartText').value = ''; $('askClaude').click(); };
 $('typeIn').onclick = () => window.FitBlank();
 $('addSize').onclick = () => { const n = $('newSize').value.trim(); if (n && window.FitAddSize(n)) $('newSize').value = ''; };
+if (!FitData.count()) $('more').open = true;
 const say = t => { $('backMsg').textContent = t; };
 $('backCopy').onclick = async () => { if (!FitData.count()) return say('There’s nothing to back up yet.'); say(await copy(FitData.pack()) ? 'Copied. Paste it somewhere you’ll keep it, such as Notes.' : 'Copying was blocked. Use Save backup file instead.'); };
 $('backFile').onclick = async () => { if (!FitData.count()) return say('There’s nothing to back up yet.'); try { await Phone.save({ filename: 'Will it fit backup.txt', data: new Blob([FitData.pack()], { type: 'text/plain' }) }); say('Backup made.'); } catch (e) { say(e.code === 'declined' ? 'Not saved.' : 'That didn’t work. Use Copy my data instead.'); } };

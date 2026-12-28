@@ -1,8 +1,8 @@
 /* Keeps a complete copy of this app on the device. Each version has its own store, and saved files and settings live elsewhere, so an update never touches them. */
-const APP = 'fit', NAME = APP + '-50efaf6b7f';
+const APP = 'fit', NAME = APP + '-3885c80fc9';
 const FILES = {
  "fit-data.js": "834912fddf295bd4177f481b488b8671c9c0daafc241d2e8aaaf06a8b4588ae7",
- "fit-ui.js": "55b60db5079e7f5fda2fc470715ed6c2ba5131ae763bcc94aca9280d7cef201d",
+ "fit-ui.js": "e508af0a0717258d109cecfe28fcacd4f5c6e4a52bb5f2cea59e478bc3e42362",
  "fonts/barlow-condensed-latin-600-normal.woff2": "1db1bfc7c7e6edde1d77eadf04a87b4faa074e79a3b3cf8134fa6d1e0553e3a7",
  "fonts/barlow-condensed-latin-700-normal.woff2": "7b0a1a64379e090390b827e6ec2a31d8829e4cba228c5d779184edb73bad8edf",
  "fonts/barlow-latin-400-normal.woff2": "ecda3dececea6918d19387ac89daa048fad345cbbb42abdbc8a151a6bdcf5e3a",
@@ -11,7 +11,7 @@ const FILES = {
  "icon-180.png": "7db07e0d92177b7dd7421eabd92614936b28db27a71fea0dfc1d6bb854355c53",
  "icon-192.png": "fd2ded916653a10516ef410f3c802b7f52ad41353a88e8f40efcf47e6df13719",
  "icon-512.png": "dc401c52426cdbfd369a191b798f3ba79f18f0b2aff0b546f578e4d3b6d446df",
- "index.html": "5e30c4d6d69226dc92e660c839517158c57a5bcdb1e3b9ed1190a8d0b88da544",
+ "index.html": "cb634530f087d1bf01c4531d2064fd5864b3524ae3d2d7e1244ff03b734364c8",
  "licenses.txt": "96a9d785ae17e8e60af307c56f52cafc3dfee0af9eade702e61d8659a06857dd",
  "manifest.webmanifest": "353b6700d3c0d7626194d980bcc2f0f17c99fc2d3c33f561aceebc29326e1d38",
  "phone.js": "9796c3fd464579d32e6ba49c5d5dfb67ad7fce7642fcbd16831dcf8ba7a35eec"
