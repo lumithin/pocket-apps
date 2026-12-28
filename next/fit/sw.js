@@ -1,5 +1,5 @@
 /* Keeps a complete copy of this app on the device. Each version has its own store, and saved files and settings live elsewhere, so an update never touches them. */
-const APP = 'fit', NAME = APP + '-763fd0b138';
+const APP = 'fit', NAME = APP + '-80aa413ecf';
 const FILES = {
  "fit-data.js": "834912fddf295bd4177f481b488b8671c9c0daafc241d2e8aaaf06a8b4588ae7",
  "fit-ui.js": "e508af0a0717258d109cecfe28fcacd4f5c6e4a52bb5f2cea59e478bc3e42362",
@@ -15,7 +15,7 @@ const FILES = {
  "index.html": "7e217b345daa5f9e74c3e8478c526e34d915d8fc7a0cd6f4f6f89d5d2e16cdca",
  "licenses.txt": "2ce8d984d5f0aeda261013e1540e7b240ca5e22f7fc352c740d4842a2e69bd4b",
  "manifest.webmanifest": "d9c8832e2d1df12abfec80c3766edd235b91db8d021990c6e439a645f345bda9",
- "phone.js": "1c41e50ea2af651f2c0eae08a454c9277207a67ab98f8871db61d4bd11bdf8cc"
+ "phone.js": "9addaff8e8266252fa015dcb30e92507107f1ab800cbd49a21215a75f20eb1bf"
 };
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 self.addEventListener('install', e => e.waitUntil((async () => {

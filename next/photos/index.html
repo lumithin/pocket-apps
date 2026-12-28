@@ -94,7 +94,7 @@ dialog img{display:block;max-width:100%;max-height:50vh;margin:0 auto;border-rad
 dialog p{margin:12px 0}
 @media(min-width:700px){#start{flex-direction:row;align-items:stretch}#start svg{width:50%;height:auto;min-height:100%}#start h1{font-size:48px}}
 html{background:var(--bg);-webkit-text-size-adjust:100%}button,a,summary,label,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
-.top{padding-top:calc(8px + env(safe-area-inset-top))}.tray{padding-bottom:calc(16px + env(safe-area-inset-bottom))}#start{padding-top:env(safe-area-inset-top)}#start .words{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.top h1{overflow:hidden;text-overflow:ellipsis}.top{padding-top:calc(8px + env(safe-area-inset-top))}.tray{padding-bottom:calc(16px + env(safe-area-inset-bottom))}#start{padding-top:env(safe-area-inset-top)}#start .words{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -131,7 +131,7 @@ html{background:var(--bg);-webkit-text-size-adjust:100%}button,a,summary,label,s
   </div>
 </section>
 
-<section id="edit" hidden>
+<section id="edit" data-busy hidden>
   <div class="top"><h1 id="count">Photo</h1><button id="remove">Remove</button><button id="add" aria-label="Add photos">Add</button></div>
   <div id="stage"><canvas id="view" tabindex="0" role="img" aria-label="Your photo in its frame. Drag or use the arrow keys to move it, plus and minus to zoom."></canvas></div>
   <div class="tray">

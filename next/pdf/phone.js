@@ -13,8 +13,8 @@ window.Phone = (() => {
     bar.setAttribute('role', 'status');
     bar.id = 'phonebar'; const me = bar, close = make('button', BTN + 'background:#3a3a3c;color:#fff', label ? 'Later' : 'OK');
     close.onclick = () => me.remove();
-    bar.append(make('span', 'flex:1 1 200px', text), close);
-    if (label) { const b = make('button', BTN + 'background:#fff;color:#111', label); b.onclick = () => act(b, me); bar.append(b); }
+    const row = make('div', 'display:flex;gap:8px;margin-left:auto'); row.append(close); bar.append(make('span', 'flex:1 1 180px', text), row);
+    if (label) { const b = make('button', BTN + 'background:#fff;color:#111', label); b.onclick = () => act(b, me); row.append(b); }
     document.body.append(bar);
     if (ms) setTimeout(() => me.remove(), ms);
   }
@@ -47,12 +47,14 @@ window.Phone = (() => {
   }
 
   /* offline copy and updates */
+  const busy = () => !!document.querySelector('[data-busy]:not([hidden])'); // in the middle of a file or photo: the update offer waits until they're done
+  let later;
   const seen = { get(k) { try { return localStorage.getItem('phone.' + k + location.pathname); } catch { return '1'; } }, set(k) { try { localStorage.setItem('phone.' + k + location.pathname, '1'); } catch {} } };
   async function start() {
     if (ios && !installed) tell('To install: tap Share, then Add to Home Screen. Keep “Open as Web App” on and tap Add. Then use the icon, because it keeps its own files.');
     if (installed) navigator.storage?.persist?.().catch(() => {});
     if (!navigator.serviceWorker) return;
-    const sw = navigator.serviceWorker, had = !!sw.controller; let reg, asked = false, told = false;
+    const sw = navigator.serviceWorker, had = !!sw.controller; let reg, asked = false, told = false, shown = false;
     // The copy for offline use. If the download is cut short, say so once and try again as soon as there's a connection.
     const short = () => { if (installed && !sw.controller && !reg?.active && !told) { told = true; tell(navigator.onLine === false ? 'You’re offline, and this app hasn’t finished saving itself yet. Open it once with internet.' : 'This app hasn’t finished saving itself for offline use. Keep it open for a moment while you’re online.'); } };
     const get = async () => {
@@ -62,11 +64,11 @@ window.Phone = (() => {
     };
     const watch = w => { if (!w || w.seen) return; w.seen = true; w.addEventListener('statechange', () => { if (w.state === 'installed') offer(); if (w.state === 'redundant') short(); }); };
     // An update waits for a tap. Everything typed or drawn is saved first, and only then does the new version take over.
-    const offer = () => { if (reg.waiting && sw.controller && !asked) tell('A new version is ready. Your saved things stay.', 'Update', (b, me) => {
+    const offer = () => { if (!reg?.waiting || !sw.controller || asked || shown) return; if (busy()) return void (later = offer); shown = true; tell('A new version is ready. Your saved things stay.', 'Update', (b, me) => {
       asked = true; b.disabled = true; b.textContent = 'Updating…'; b.previousElementSibling?.remove();
       document.activeElement?.blur?.(); dispatchEvent(new Event('pagehide'));
       setTimeout(() => reg.waiting ? reg.waiting.postMessage('update') : location.reload(), 1200);
-      setTimeout(() => { asked = false; me.remove(); tell('The update didn’t start. Close the app, open it again and tap Update.'); }, 15000);
+      setTimeout(() => { asked = shown = false; me.remove(); tell('The update didn’t start. Close the app, open it again and tap Update.'); }, 15000);
     }); };
     sw.addEventListener('controllerchange', () => { if (asked) location.reload(); });
     await get();
@@ -82,7 +84,7 @@ window.Phone = (() => {
     while (e && !c) { const b = getComputedStyle(e).backgroundColor; if (b && b !== 'transparent' && !/,\s*0\)$|\/\s*0\)$/.test(b)) c = b; e = e.parentElement; }
     if (c && meta.content !== c) meta.content = c;
   }
-  let due; const soon = () => { clearTimeout(due); due = setTimeout(tint, 120); };
+  let due; const soon = () => { clearTimeout(due); due = setTimeout(() => { tint(); if (later && !busy()) { const f = later; later = null; f(); } }, 120); };
   addEventListener('load', () => {
     tint(); addEventListener('scroll', soon, { passive: true, capture: true }); addEventListener('resize', soon);
     matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', soon);
