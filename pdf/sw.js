@@ -1,11 +1,11 @@
 /* Keeps a complete copy of this app on the device. Each version has its own store, and saved files and settings live elsewhere, so an update never touches them. */
-const APP = 'pdf', NAME = APP + '-791b3f2f2b';
+const APP = 'pdf', NAME = APP + '-6fa633a06e';
 const FILES = {
  "icon-180.png": "fedeca2e790b3bc7ba7d38a64aefcedb1b5d71c7cbb456a9c042bcdab121ea88",
  "icon-192.png": "5bd0a22023b108295c076039ab03140bf9172c4363b9cf8e70e223e437d487f5",
  "icon-512.png": "0c978d5206db3ad0578fa27d3522edfd1ec6319814dd587e8ec98649ea3deb2d",
  "icon-mask.png": "49b94edc6b346c3e727ad900cbefae274713ecb122b7c3f19a66354a835c98c4",
- "index.html": "e4feaf179e31c4f3d27168c1d5a79a64e2cbc209f459c445ed4fb9ecaa341fd2",
+ "index.html": "45ff3f0a490336144074ef0265e9be51bdef1517973f25778e43491ddea5200d",
  "lib/fonts/caveat-latin-ext.woff2": "6b2d69ede08a6e302867ad5be6617e5b07569d90996d58dfba74d3df9069b112",
  "lib/fonts/caveat-latin.woff2": "64e0cfdfd2d6a58119d28f5ca308da6bef3bc42efad1f11d22db6b54a69eda2c",
  "lib/fonts/dancing-latin-ext.woff2": "7473333e9132196470502672f8efb87027fe312a1658f9213069cbecd64124f6",

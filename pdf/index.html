@@ -206,10 +206,10 @@ header,#pages .bar:first-child{padding-top:calc(4px + env(safe-area-inset-top))}
   <button data-close="date" data-icon="date">Today’s date</button><button data-close="photo" data-icon="photo">Picture</button>
   <button data-close="note" data-icon="note">Note</button><button data-close="box" data-icon="box">Box</button>
   <button data-close="oval" data-icon="oval">Circle it</button><button data-close="line" data-icon="minus">Line</button>
-  <button data-close="replace" data-icon="text">Change text</button>
+  <button data-close="replace" data-icon="text">Change text</button><button data-close="cover" data-icon="cover">Erase for good</button>
   <button data-close="others" data-icon="out">Ask someone to sign</button><button data-close="night" data-icon="night">Dark pages</button>
   <button data-close="numbers" data-icon="blank">Page numbers</button><button data-close="read" data-icon="search">Read a scan</button>
-</div><div class="ends"><button class="plain" data-close="">Close</button></div></div></dialog>
+</div><p class="dim">Erase takes words, numbers and pictures out of the copy you save, then checks that copy. Your original file isn’t changed. Before you send something very private, open the saved copy and look.</p><div class="ends"><button class="plain" data-close="">Close</button></div></div></dialog>
 
 <dialog id="textbox" aria-labelledby="txT"><div class="col"><h2 id="txT"></h2><textarea id="txV" rows="3" aria-label="Text"></textarea><div class="chips" id="txMe"></div><div class="row" id="txStyle" style="align-items:center"></div>
   <select id="txFont" aria-label="Font"><option value="sans">Plain (Helvetica)</option><option value="serif">Book (Times)</option><option value="mono">Typewriter (Courier)</option></select>
@@ -417,14 +417,14 @@ const Core = (() => {
      inside the given areas. regions: [{ r: [x0, y0, x1, y1] in page units, erase }]. Gives back { fail } when the page holds
      something this can't be sure about (a picture or drawn shapes in the way, an unusual font); the page is then saved as a picture. */
   const LETTERS = { space: ' ', period: '.', comma: ',', colon: ':', semicolon: ';', hyphen: '-', minus: '-', slash: '/', parenleft: '(', parenright: ')', quotesingle: "'", quoteright: '\u2019', quoteleft: '\u2018', quotedblleft: '\u201c', quotedblright: '\u201d', quotedbl: '"', endash: '\u2013', emdash: '\u2014', dollar: '$', percent: '%', ampersand: '&', at: '@', numbersign: '#', underscore: '_', exclam: '!', question: '?', asterisk: '*', plus: '+', equal: '=', bullet: '\u2022', section: '\u00a7', fi: '\ufb01', fl: '\ufb02', zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', ntilde: 'ñ', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú', Ntilde: 'Ñ', questiondown: '¿', exclamdown: '¡', udieresis: 'ü' };
-  function lex(b) { // one page's instructions as [operator, operands, start, end]
+  function lex(b, remarks) { // one page's instructions as [operator, operands, start, end]
     const out = [], n = b.length, WS = c => c === 32 || c === 10 || c === 13 || c === 9 || c === 12 || c === 0, DL = c => c === 40 || c === 41 || c === 60 || c === 62 || c === 91 || c === 93 || c === 123 || c === 125 || c === 47 || c === 37;
     let i = 0, args = [], from = 0; const nest = [];
     const put = t => { if (nest.length) nest[nest.length - 1].v.push(t); else { if (!args.length) from = t.s; args.push(t); } };
     while (i < n) {
       const c = b[i];
       if (WS(c)) { i++; continue; }
-      if (c === 37) { while (i < n && b[i] !== 10 && b[i] !== 13) i++; continue; }
+      if (c === 37) { const s = i; while (i < n && b[i] !== 10 && b[i] !== 13) i++; if (remarks && !nest.length) remarks.push([s, i]); continue; }
       const s = i;
       if (c === 40) { const v = []; let d = 1; i++; while (i < n) { let q = b[i++]; if (q === 92) { q = b[i++]; if (q === 110) v.push(10); else if (q === 114) v.push(13); else if (q === 116) v.push(9); else if (q === 98) v.push(8); else if (q === 102) v.push(12); else if (q >= 48 && q < 56) { let o = q - 48; for (let k = 0; k < 2 && b[i] >= 48 && b[i] < 56; k++) o = o * 8 + b[i++] - 48; v.push(o & 255); } else if (q === 13) { if (b[i] === 10) i++; } else if (q !== 10) v.push(q); continue; } if (q === 40) d++; else if (q === 41 && !--d) break; v.push(q); } put({ t: 'str', v, s, e: i }); continue; }
       if (c === 60 && b[i+1] === 60) { i += 2; const d = { t: 'dict', v: [], s }; nest.push(d); continue; }
@@ -447,7 +447,7 @@ const Core = (() => {
   }
   function fontInfo(L, d, cache) {
     if (cache.has(d)) return cache.get(d);
-    const N = s => L.PDFName.of(s), num = (x, z) => x?.asNumber ? x.asNumber() : z, sub = d.lookup(N('Subtype'))?.decodeText?.(), base = d.lookup(N('BaseFont'))?.decodeText?.() || '', o = { d, base, two: false, ok: true, uni: new Map(), seen: new Set(), w: () => .5 };
+    const N = s => L.PDFName.of(s), num = (x, z) => x?.asNumber ? x.asNumber() : z, sub = d.lookup(N('Subtype'))?.decodeText?.(), base = d.lookup(N('BaseFont'))?.decodeText?.() || '', o = { d, base, procs: sub === 'Type3', two: false, ok: true, uni: new Map(), seen: new Set(), w: () => .5 };
     cache.set(d, o); const enc = d.lookup(N('Encoding')), tu = d.lookup(N('ToUnicode'));
     let fd = d.lookup(N('FontDescriptor'));
     if (sub === 'Type0') {
@@ -468,7 +468,8 @@ const Core = (() => {
       for (const [, b] of s.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) for (const [, a, v] of b.matchAll(/<\s*([0-9a-f]+)\s*>\s*<\s*([0-9a-f]+)\s*>/gi)) o.uni.set(parseInt(a, 16), u(v));
       for (const [, b] of s.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) for (const [, a, z, v, arr] of b.matchAll(/<\s*([0-9a-f]+)\s*>\s*<\s*([0-9a-f]+)\s*>\s*(?:<\s*([0-9a-f]+)\s*>|\[([^\]]*)\])/gi)) { const A = parseInt(a, 16), Z = Math.min(parseInt(z, 16), A + 65535), l = arr ? [...arr.matchAll(/<\s*([0-9a-f]+)\s*>/gi)].map(m => u(m[1])) : null; for (let c = A; c <= Z; c++) { if (l) { if (l[c - A]) o.uni.set(c, l[c - A]); } else { const r = u(v); o.uni.set(c, r.slice(0, -1) + String.fromCharCode(r.charCodeAt(r.length - 1) + c - A)); } } }
     } catch {}
-    o.whole = !/^[A-Z]{6}\+/.test(base) && !!(fd && (fd.has(N('FontFile')) || fd.has(N('FontFile2')) || fd.has(N('FontFile3')))); // every letter is in the file, not only the used ones
+    const file = fd && (fd.has(N('FontFile')) || fd.has(N('FontFile2')) || fd.has(N('FontFile3')));
+    o.whole = !/^[A-Z]{6}\+/.test(base) && !!(file || !o.two && sub !== 'Type3' && /^(helvetica|times|courier|arial)/i.test(base)); // every letter is in the file, not only the used ones
     return o;
   }
   function plainOf(L, s) { return s instanceof L.PDFRawStream ? L.decodePDFRawStream(s).decode() : s.getUnencodedContents ? s.getUnencodedContents() : s.getContents(); }
@@ -481,66 +482,82 @@ const Core = (() => {
     const clash = (q, pad = 0) => regions.map((g, i) => [g, i]).filter(([g]) => q[0] < g.r[2] - pad && q[2] > g.r[0] + pad && q[1] < g.r[3] - pad && q[3] > g.r[1] + pad);
     const boxOf = (m, x0, y0, x1, y1) => { const p = [app(m, x0, y0), app(m, x1, y0), app(m, x0, y1), app(m, x1, y1)], X = p.map(k => k[0]), Y = p.map(k => k[1]); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
     const hex = a => '<' + a.map(x => x.toString(16).padStart(2, '0')).join('') + '>';
-    function walk(b, res, ctm, depth) {
-      const list = lex(b), edits = [], names = {}; let g = { ctm, tc: 0, tw: 0, th: 1, tl: 0, ts: 0, fs: 1, f: null, tr: 0, ink: [0, 0, 0] }, tm = I, lm = I, path = null, tags = []; const stack = [];
+    function walk(b, res, ctm, depth, veil = false) {
+      const list = lex(b), edits = [], names = {}; let g = { ctm, tc: 0, tw: 0, th: 1, tl: 0, ts: 0, fs: 1, f: null, tr: 0, ink: [0, 0, 0], veil, pat: null, patS: null }, tm = I, lm = I, path = null, tags = [], built = [], clip = false; const stack = [];
       const F = res?.lookup?.(N('Font')), X = res?.lookup?.(N('XObject')), P = res?.lookup?.(N('Properties'));
       const line = (x, y) => { lm = mul(lm, [1, 0, 0, 1, x, y]); tm = lm; };
       const show = parts => { // parts: bytes or numbers; returns the new list, or null when nothing went
-        const f = g.f; if (!f) return null; if (!f.ok) { if (parts.some(p => p.length)) fail ||= 'font'; return null; }
+        const f = g.f; if (!f) { if (parts.some(p => p.length)) fail ||= 'font'; return null; } if (!f.ok) { if (parts.some(p => p.length)) fail ||= 'font'; return null; }
         const out = []; let run = [], gone = 0, hit = false; const flush = () => { if (run.length) out.push(hex(run)); run = []; }, skip = () => { if (gone) { flush(); out.push((-gone / g.fs * 1000).toFixed(2)); gone = 0; } };
         for (const p of parts) {
           if (typeof p === 'number') { tm = mul(tm, [1, 0, 0, 1, -p / 1000 * g.fs * g.th, 0]); if (gone) gone += -p / 1000 * g.fs; else { flush(); out.push(p.toFixed(2)); } continue; }
           for (let i = 0; i < p.length; i += f.two ? 2 : 1) {
             const c = f.two ? p[i] * 256 + (p[i+1] || 0) : p[i], w = f.w(c), adv = w * g.fs + g.tc + (!f.two && c === 32 ? g.tw : 0), m = mul(mul(g.ctm, tm), [g.fs * g.th, 0, 0, g.fs, 0, g.ts]); f.seen.add(c);
             const q = boxOf(m, 0, 0, Math.max(w, .02), .5), W = q[2] - q[0], H = q[3] - q[1]; let hitBy = -1;
-            for (const [r, k] of clash(q)) { const ox = (Math.min(q[2], r.r[2]) - Math.max(q[0], r.r[0])) / W, oy = (Math.min(q[3], r.r[3]) - Math.max(q[1], r.r[1])) / H, lim = r.erase ? .2 : .5; if (ox > lim && oy > lim) { hitBy = k; break; } }
-            if (hitBy >= 0) { const s = got[hitBy]; s.n++; s.text += f.uni.get(c) || ''; if (g.tr !== 3) s.shown++; if (!s.use && (f.uni.get(c) || '').trim()) s.use = { f, m, tc: g.tc / g.fs, ink: g.ink, w0: 0, wn: 0 }; if (s.use) { const u = s.use, l = Math.hypot(u.m[0], u.m[1]) || 1, d = app(m, w, 0), z = ((d[0] - u.m[4]) * u.m[0] + (d[1] - u.m[5]) * u.m[1]) / l; if ((f.uni.get(c) || ' ').trim()) u.w0 = Math.max(u.w0, z); u.wn += (w + g.tc / g.fs) * Math.hypot(m[0], m[1]); } gone += adv; hit = true; count++; }
+            for (const [r, k] of clash(q)) { if (r.erase && g.veil) fail ||= 'picture'; const ox = (Math.min(q[2], r.r[2]) - Math.max(q[0], r.r[0])) / W, oy = (Math.min(q[3], r.r[3]) - Math.max(q[1], r.r[1])) / H, lim = r.erase ? .2 : .5; if (ox > lim && oy > lim) { hitBy = k; break; } }
+            if (hitBy >= 0) { if (g.tr > 3 || f.procs && procWordy(f, c)) fail ||= 'picture'; const s = got[hitBy]; s.n++; s.text += f.uni.get(c) || ''; if (g.tr !== 3) s.shown++; if (!s.use && (f.uni.get(c) || '').trim()) s.use = { f, m, tc: g.tc / g.fs, ink: g.ink, w0: 0, wn: 0 }; if (s.use) { const u = s.use, l = Math.hypot(u.m[0], u.m[1]) || 1, d = app(m, w, 0), z = ((d[0] - u.m[4]) * u.m[0] + (d[1] - u.m[5]) * u.m[1]) / l; if ((f.uni.get(c) || ' ').trim()) u.w0 = Math.max(u.w0, z); u.wn += (w + g.tc / g.fs) * Math.hypot(m[0], m[1]); } gone += adv; hit = true; count++; }
             else { skip(); f.two ? run.push(c >> 8, c & 255) : run.push(c); }
             tm = mul(tm, [1, 0, 0, 1, adv * g.th, 0]);
           }
         }
         if (!hit) return null; skip(); flush(); return '[' + out.join(' ') + '] TJ';
       };
-      const draw = () => { if (path) { const c = clash(path.b, .5).filter(([r]) => r.erase); if (c.length && (path.curves || path.n > 8)) fail ||= 'shapes'; path = null; } };
-      const pt = (x, y) => { const [a, b2] = app(g.ctm, x, y); path ||= { b: [1e9, 1e9, -1e9, -1e9], n: 0, curves: 0 }; path.b = [Math.min(path.b[0], a), Math.min(path.b[1], b2), Math.max(path.b[2], a), Math.max(path.b[3], b2)]; path.n++; };
+      const inside = (q, pad) => regions.some(g => g.erase && q[0] >= g.r[0] - pad && q[1] >= g.r[1] - pad && q[2] <= g.r[2] + pad && q[3] <= g.r[3] + pad);
+      // Drawn lines and shapes. Those fully inside an erased area go; one that only partly crosses it is fine when it's a plain rule or box.
+      const draw = (s, e, w) => {
+        const p = path; path = null; const ops = built; built = []; const clips = clip; clip = false; if (!p) return; const near = clash(p.b, p.b[2] - p.b[0] < 1 || p.b[3] - p.b[1] < 1 ? 0 : .5).filter(([r]) => r.erase); if (!near.length) return;
+        const fill = w !== 'S' && w !== 's' && w !== 'n', line = w !== 'n' && !/^[fF]/.test(w), busy = p.curves || p.diag || p.n > 8;
+        if (clips) { if (busy) fail ||= 'shapes'; return; } if (w === 'n') return;
+        if (g.veil || fill && g.pat && wordy(g.pat) || line && g.patS && wordy(g.patS)) { fail ||= 'picture'; return; }
+        if (inside(p.b, 1)) { for (const [a, b2] of ops) edits.push([a, b2, '']); edits.push([s, e, '']); return; }
+        bars += p.small; if (busy || bars > 6 || ++rules > 24) fail ||= 'shapes';
+      };
+      const pt = (x, y, move) => { const [a, b2] = app(g.ctm, x, y); path ||= { b: [1e9, 1e9, -1e9, -1e9], n: 0, curves: 0, diag: 0, small: 0 }; if (path.at && !move && Math.abs(a - path.at[0]) > .7 && Math.abs(b2 - path.at[1]) > .7) path.diag++; path.at = [a, b2]; path.b = [Math.min(path.b[0], a), Math.min(path.b[1], b2), Math.max(path.b[2], a), Math.max(path.b[3], b2)]; path.n++; };
+      let rules = 0;
+      const picture = (s, e) => { const q = boxOf(g.ctm, 0, 0, 1, 1), hit = clash(q, 1); for (const [, k] of hit) got[k].picture = true; if (!hit.some(([r]) => r.erase)) return; if (g.veil) fail ||= 'picture'; else if (inside(q, 1)) edits.push([s, e, '']); else fail ||= 'picture'; };
       let bars = 0;
       for (const [op, a, s, e] of list) {
-        const v = k => a[k]?.v ?? 0;
+        const v = k => a[k]?.v ?? 0; if (/^([mlcvyhW]|re|W\*)$/.test(op)) { built.push([s, e]); if (op[0] === 'W') clip = true; }
         switch (op) {
           case 'q': stack.push({ ...g }); break; case 'Q': if (stack.length) g = stack.pop(); break;
           case 'cm': g.ctm = mul(g.ctm, a.map(x => x.v)); break;
           case 'BT': tm = lm = I; break;
           case 'Tc': g.tc = v(0); break; case 'Tw': g.tw = v(0); break; case 'Tz': g.th = v(0) / 100; break; case 'TL': g.tl = v(0); break; case 'Ts': g.ts = v(0); break; case 'Tr': g.tr = v(0); break;
           case 'Tf': { const d = F?.lookup?.(N(v(0))); g.f = d ? fontInfo(L, d, fonts) : null; g.fs = v(1) || 1e-6; break; }
-          case 'rg': g.ink = a.map(x => x.v); break; case 'g': g.ink = [v(0), v(0), v(0)]; break; case 'k': g.ink = [0, 1, 2].map(i => (1 - v(i)) * (1 - v(3))); break; case 'cs': g.ink = [0, 0, 0]; break;
-          case 'sc': case 'scn': { const n = a.filter(x => x.t === 'num').map(x => x.v); g.ink = n.length === 3 ? n : n.length === 1 ? [n[0], n[0], n[0]] : n.length === 4 ? [0, 1, 2].map(i => (1 - n[i]) * (1 - n[3])) : null; break; }
-          case 'gs': { const d = res?.lookup?.(N('ExtGState'))?.lookup?.(N(v(0)))?.lookup?.(N('Font')); if (d) { g.f = fontInfo(L, d.lookup(0), fonts); g.fs = d.lookup(1).asNumber(); } break; }
+          case 'RG': case 'G': case 'K': case 'CS': g.patS = null; break; case 'SCN': g.patS = a.at(-1)?.t === 'name' ? res?.lookup?.(N('Pattern'))?.lookup?.(N(a.at(-1).v)) || null : null; break;
+          case 'rg': g.pat = null; g.ink = a.map(x => x.v); break; case 'g': g.pat = null; g.ink = [v(0), v(0), v(0)]; break; case 'k': g.pat = null; g.ink = [0, 1, 2].map(i => (1 - v(i)) * (1 - v(3))); break; case 'cs': g.pat = null; g.ink = [0, 0, 0]; break;
+          case 'sc': case 'scn': { g.pat = a.at(-1)?.t === 'name' ? res?.lookup?.(N('Pattern'))?.lookup?.(N(a.at(-1).v)) || null : null; const n = a.filter(x => x.t === 'num').map(x => x.v); g.ink = n.length === 3 ? n : n.length === 1 ? [n[0], n[0], n[0]] : n.length === 4 ? [0, 1, 2].map(i => (1 - n[i]) * (1 - n[3])) : null; break; }
+          case 'gs': { const G = res?.lookup?.(N('ExtGState'))?.lookup?.(N(v(0))), sm = G?.lookup?.(N('SMask')), d = G?.lookup?.(N('Font')); if (sm instanceof L.PDFDict) { const q = sm.lookup(N('G')); if (q instanceof L.PDFStream && wordy(q)) g.veil = true; } else if (sm) g.veil = false; if (d) { g.f = fontInfo(L, d.lookup(0), fonts); g.fs = d.lookup(1).asNumber(); } break; }
           case 'Td': line(v(0), v(1)); break; case 'TD': g.tl = -v(1); line(v(0), v(1)); break; case 'Tm': tm = lm = a.map(x => x.v); break; case 'T*': line(0, -g.tl); break;
           case 'Tj': { const r = show([v(0) || []]); if (r) edits.push([s, e, r]); break; }
           case 'TJ': { const r = show((v(0) || []).map(x => x.v)); if (r) edits.push([s, e, r]); break; }
           case "'": { line(0, -g.tl); const r = show([v(0) || []]); if (r) edits.push([s, e, 'T* ' + r]); break; }
           case '"': { g.tw = v(0); g.tc = v(1); line(0, -g.tl); const r = show([v(2) || []]); if (r) edits.push([s, e, g.tw + ' Tw ' + g.tc + ' Tc T* ' + r]); break; }
-          case 'm': case 'l': pt(v(0), v(1)); break; case 'c': pt(v(0), v(1)); pt(v(2), v(3)); pt(v(4), v(5)); path.curves++; break; case 'v': case 'y': pt(v(0), v(1)); pt(v(2), v(3)); path.curves++; break;
-          case 're': { const q = boxOf(g.ctm, v(0), v(1), v(0) + v(2), v(1) + v(3)); if (clash(q).some(([r]) => r.erase && q[2] - q[0] < (r.r[2] - r.r[0]) * .5 && q[3] - q[1] > 3) && ++bars > 6) fail ||= 'shapes'; pt(v(0), v(1)); pt(v(0) + v(2), v(1) + v(3)); path.n--; break; }
-          case 'S': case 's': case 'f': case 'F': case 'f*': case 'B': case 'B*': case 'b': case 'b*': draw(); break; case 'n': path = null; break;
-          case 'BI': for (const [r, k] of clash(boxOf(g.ctm, 0, 0, 1, 1), 1)) { got[k].picture = true; if (r.erase) fail ||= 'picture'; } break;
-          case 'BMC': tags.push(null); break; case 'EMC': tags.pop(); break;
+          case 'm': pt(v(0), v(1), 1); break; case 'l': pt(v(0), v(1)); break; case 'c': pt(v(0), v(1)); pt(v(2), v(3)); pt(v(4), v(5)); path.curves++; break; case 'v': case 'y': pt(v(0), v(1)); pt(v(2), v(3)); path.curves++; break;
+          case 're': { const q = boxOf(g.ctm, v(0), v(1), v(0) + v(2), v(1) + v(3)); pt(v(0), v(1), 1); pt(v(0) + v(2), v(1) + v(3), 1); path.n--; if (clash(q).some(([r]) => r.erase && q[2] - q[0] < (r.r[2] - r.r[0]) * .5 && q[3] - q[1] > 3)) path.small++; break; }
+          case 'S': case 's': case 'f': case 'F': case 'f*': case 'B': case 'B*': case 'b': case 'b*': case 'n': draw(s, e, op); break;
+          case 'sh': if (g.veil && regions.some(r => r.erase)) fail ||= 'picture'; break;
+          case 'BI': picture(s, e); break;
+          case 'BMC': tags.push(null); edits.push([s, e, '/Span BMC']); break; case 'MP': edits.push([s, e, '']); break; case 'EMC': tags.pop(); break;
           case 'BDC': case 'DP': { // spoken or copied text kept beside the drawn letters
-            const d = a[1], t = d?.t === 'dict' ? d.v.some(x => x.t === 'name' && /^(ActualText|Alt|E)$/.test(x.v)) : v(0) !== 'OC' && (p => p instanceof L.PDFDict && ['ActualText', 'Alt', 'E'].some(k => p.has(N(k))))(P?.lookup?.(N(v(1)))); if (op === 'BDC') tags.push(1); if (t) edits.push([s, e, '/Span ' + (op === 'DP' ? 'MP' : 'BMC')]); break; }
+            if (op === 'DP') { edits.push([s, e, '']); break; } tags.push(1); if (v(0) !== 'OC') edits.push([s, e, '/Span BMC']); break; }
           case 'Do': {
             const x = X?.lookup?.(N(v(0))); if (!(x instanceof L.PDFStream)) break; const kind = x.dict.lookup(N('Subtype'))?.decodeText?.();
-            if (kind === 'Image') { for (const [r, k] of clash(boxOf(g.ctm, 0, 0, 1, 1), 1)) { got[k].picture = true; if (r.erase) fail ||= 'picture'; } break; }
-            if (kind !== 'Form' || depth > 6) break;
-            const mt = x.dict.lookup(N('Matrix')), M = mt ? mt.asArray().map((_, i) => mt.lookup(i).asNumber()) : I, r = walk(plainOf(L, x), x.dict.lookup(N('Resources')) || res, mul(g.ctm, M), depth + 1); if (!r) break;
+            if (kind === 'Image') { picture(s, e); break; }
+            if (kind !== 'Form') break; if (depth > 12) { fail ||= 'deep'; break; }
+            const mt = x.dict.lookup(N('Matrix')), M = mt ? mt.asArray().map((_, i) => mt.lookup(i).asNumber()) : I, r = walk(plainOf(L, x), x.dict.lookup(N('Resources')) || res, mul(g.ctm, M), depth + 1, g.veil); if (!r) break;
             const nx = ctx.flateStream(r.bytes); for (const [k, z] of x.dict.entries()) if (!['/Length', '/Filter', '/DecodeParms', '/Metadata', '/PieceInfo'].includes(k.toString())) nx.dict.set(k, z); nx.dict.set(N('Resources'), r.res || x.dict.get(N('Resources')) || res);
             const nm = 'Cut' + (++count) + 'x'; names[nm] = ctx.register(nx); edits.push([s, e, '/' + nm + ' Do']); break; }
         }
       }
-      if (!edits.length) return null;
+      if (!edits.length) return null; for (const [s, e] of notesIn(b)) if (!edits.some(q => s >= q[0] && s < q[1])) edits.push([s, e, '']);
       let nr = null; if (Object.keys(names).length) { nr = res.clone(ctx); const nx = (res.lookup(N('XObject'))).clone(ctx); for (const k in names) nx.set(N(k), names[k]); nr.set(N('XObject'), nx); }
-      const te = new TextEncoder(), bits = []; let at = 0; for (const [s, e, t] of edits) { bits.push(b.subarray(at, s), te.encode(' ' + t + ' ')); at = e; } bits.push(b.subarray(at));
+      const te = new TextEncoder(), bits = []; let at = 0; edits.sort((x, y) => x[0] - y[0]); for (const [s, e, t] of edits) { bits.push(b.subarray(at, s), te.encode(' ' + t + ' ')); at = e; } bits.push(b.subarray(at));
       const out = new Uint8Array(bits.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of bits) { out.set(x, i); i += x.length; } return { bytes: out, res: nr };
     }
+    // Could this drawn tile or mask hold words or a picture? Plain lines and boxes can't.
+    const wordy = x => { if (!(x instanceof L.PDFStream)) return false; try { return lex(plainOf(L, x)).some(([op]) => /^(Tj|TJ|'|"|Do|BI|c|v|y|l)$/.test(op)); } catch { return true; } };
+    const procWordy = (f, c) => { const df = f.d.lookup(N('Encoding'))?.lookup?.(N('Differences')); let n = 0, name = null; if (df) for (let i = 0; i < df.size(); i++) { const x = df.lookup(i); if (x.asNumber) n = x.asNumber(); else if (n++ === c) name = x; } const p = name && f.d.lookup(N('CharProcs'))?.lookup?.(name); if (!(p instanceof L.PDFStream)) return false; try { return lex(plainOf(L, p)).some(([op]) => /^(Tj|TJ|'|"|Do)$/.test(op)); } catch { return true; } };
     let r = null; try { r = walk(pageBytes(L, page), page.node.Resources(), I, 0); } catch (e) { fail ||= 'page'; }
     regions.forEach((g, i) => { if (!g.erase && got[i].picture && !got[i].shown) fail ||= 'picture'; if (!g.erase && !got[i].n) fail ||= 'missed'; });
     if (fail) return { fail, got };
@@ -548,6 +565,81 @@ const Core = (() => {
     return { got };
   }
 
+
+  /* ---------- What a page still carries but no longer draws ----------
+     A page keeps a list of everything it may draw. Taking a drawing out of the instructions isn't enough: its old version must leave that list too. */
+  const PARTS = ['XObject', 'Pattern', 'ExtGState', 'Properties', 'Shading', 'Font'];
+  const isForm = (L, x) => x instanceof L.PDFStream && x.dict.lookup(L.PDFName.of('Subtype'))?.decodeText?.() === 'Form';
+  function notesIn(b) { // % remarks between the instructions
+    const out = []; if (!b.includes(37)) return out; const l = lex(b, out); return out.filter(([s]) => l); }
+  function tagWords(b) { // what the tags and remarks in a set of instructions say
+    let s = ''; const go = t => { if (t.t === 'str') s += ' ' + textFrom({ decodeText: () => new TextDecoder('windows-1252').decode(new Uint8Array(t.v)) }); else if (t.t === 'name') s += ' ' + t.v; else if (Array.isArray(t.v)) t.v.forEach(go); };
+    for (const [op, a] of lex(b)) if (/^(BMC|BDC|MP|DP)$/.test(op) && a[0]?.v !== 'OC') a.forEach(go); for (const [x, y] of notesIn(b)) s += ' ' + new TextDecoder('latin1').decode(b.subarray(x, y)); return s; }
+  function plainTags(b) { // the same instructions without them
+    const cutAt = [...notesIn(b).map(([s, e]) => [s, e, ''])]; for (const [op, a, s, e] of lex(b)) if (op === 'BMC' || op === 'BDC' && a[0]?.v !== 'OC') cutAt.push([s, e, '/Span BMC']); else if (op === 'MP' || op === 'DP') cutAt.push([s, e, '']);
+    cutAt.sort((x, y) => x[0] - y[0]); const te = new TextEncoder(), bits = []; let at = 0; for (const [s, e, t] of cutAt) { if (s < at) continue; bits.push(b.subarray(at, s), te.encode(' ' + t + ' ')); at = e; } bits.push(b.subarray(at)); const o = new Uint8Array(bits.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of bits) { o.set(x, i); i += x.length; } return o; }
+  function namesIn(b) { const out = new Set(), go = t => { if (t.t === 'name') out.add(t.v); else if (Array.isArray(t.v) && t.t !== 'str') t.v.forEach(go); }; for (const [, a] of lex(b)) a.forEach(go); return out; }
+  function trimPages(L, doc, pages) {
+    const N = s => L.PDFName.of(s), done = new Map(), ctx = doc.context;
+    const need = (b, res) => { // names used here, and by parts that borrow this list
+      const used = namesIn(b); if (!(res instanceof L.PDFDict)) return used;
+      const kids = (x, own) => { if (!(x instanceof L.PDFStream)) return; const r = x.dict.lookup(N('Resources')); if (r instanceof L.PDFDict) { if (done.has(x)) return; done.set(x, 1); const c = trim(r, need(plainOf(L, x), r)); x.dict.set(N('Resources'), c); } else if (own && !done.has(x)) { done.set(x, 1); const u = need(plainOf(L, x), res); done.set(x, u); u.forEach(n => used.add(n)); } else if (done.get(x)?.forEach) done.get(x).forEach(n => used.add(n)); };
+      const each = (part, f) => { const d = res.lookup(N(part)); if (d instanceof L.PDFDict) for (const [k] of d.entries()) if (used.has(k.decodeText())) f(d.lookup(k)); };
+      each('XObject', x => { if (isForm(L, x)) kids(x, true); }); each('Pattern', x => kids(x, true)); each('ExtGState', x => { const m = x?.lookup?.(N('SMask')); if (m instanceof L.PDFDict) kids(m.lookup(N('G')), true); });
+      each('Font', f => { const cp = f?.lookup?.(N('CharProcs')); if (cp instanceof L.PDFDict) for (const [k] of cp.entries()) { const own = f.lookup(N('Resources')), s = cp.lookup(k); if (s instanceof L.PDFStream && !(own instanceof L.PDFDict)) namesIn(plainOf(L, s)).forEach(n => used.add(n)); } });
+      return used;
+    };
+    const trim = (res, used) => { const r = res.clone(ctx); for (const part of PARTS) { const d = res.lookup(N(part)); if (!(d instanceof L.PDFDict)) continue; const c = d.clone(ctx); let n = 0; for (const [k] of d.entries()) if (!used.has(k.decodeText())) { c.delete(k); n++; } if (n) r.set(N(part), c); } return r; };
+    const above = new Set();
+    for (const p of pages) { const res = p.node.Resources(); if (res) p.node.set(N('Resources'), trim(res, need(pageBytes(L, p), res))); for (let q = p.node.Parent?.(), n = 0; q && n < 50; q = q.Parent?.(), n++) above.add(q); }
+    above.forEach(q => q.delete(N('Resources')));
+  }
+  /* ---------- Looking for erased words in a whole file ---------- */
+  const bare = s => s.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  function finder(phrases = [], words = []) { // words: single words that no longer show anywhere in the file
+    const P = [...new Set(phrases.map(bare))].filter(w => w.length > 1), J = P.map(w => w.replace(/ /g, '')).filter(w => w.length > 4 || w.length > 1 && /[\u2e80-\u9fff\uac00-\ud7af]/.test(w)), W = new Set(words.map(bare).filter(w => w.length > 1));
+    return Object.assign(s => { const b = bare(s || ''); if (!b) return false; const pad = ' ' + b + ' ', j = b.replace(/ /g, ''); return P.some(p => pad.includes(' ' + p + ' ')) || J.some(p => j.includes(p)) || W.size > 0 && (b.split(' ').some(w => W.has(w)) || [...W].some(w => w.length > 4 && !/^\d+$/.test(w) && b.split(' ').some(t => t.startsWith(w) || t.endsWith(w)))); }, { any: P.length + W.size > 0 });
+  }
+  const textFrom = x => { try { const q = x.asBytes?.(); if (q && q[0] === 239 && q[1] === 187 && q[2] === 191) return new TextDecoder().decode(q); } catch {} try { return x.decodeText(); } catch { try { return x.asString(); } catch { return ''; } } };
+  const DULL = new Set(['M', 'CreationDate', 'ModDate', 'ID', 'Lang', 'DA', 'DS', 'CharSet', 'Registry', 'Ordering', 'Producer']), SHOWN = new Set(['Contents', 'RC', 'Subj', 'V', 'RV', 'Opt', 'URI', 'CA', 'RCAp', 'T']);
+  // A small program inside the file: only what it says in quotes or remarks counts, not the names of the fields it works with.
+  const spoken = (code, match) => [...code.replace(/getField\s*\(\s*(["'])[^"']*\1\s*\)/g, '').matchAll(/"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|\/\/(.*)|\/\*([\s\S]*?)\*\//g)].some(m => match(m[1] ?? m[2] ?? m[3] ?? m[4]));
+  /* Goes through every string in the file. hit(kind, holder, key): kind is 'mark' for a comment, form field or link that people can see, else 'hidden'. */
+  function strings(L, ctx, match, hit) {
+    const str = v => v instanceof L.PDFString || v instanceof L.PDFHexString, N = s => L.PDFName.of(s);
+    const go = (x, key, mark, depth) => {
+      if (depth > 60) return; const d = x instanceof L.PDFStream ? x.dict : x;
+      if (d instanceof L.PDFDict) { const sub = d.lookup(N('Subtype'))?.decodeText?.(), type = d.lookup(N('Type'))?.decodeText?.(), field = d.has(N('FT')) || sub === 'Widget' || d.has(N('Kids')) && d.has(N('T')); if (type === 'Font' || type === 'FontDescriptor' || d.has(N('R')) && d.has(N('P')) && d.has(N('O')) && d.has(N('U')) && d.has(N('V'))) return; const m = mark || field || type === 'Annot' || !!sub && d.has(N('Rect')) || d.lookup(N('S'))?.decodeText?.() === 'URI', file = type === 'Filespec' || d.has(N('EF'));
+        for (const [k, v] of d.entries()) { const n = k.decodeText(); if (DULL.has(n)) continue; const path = file && /^(UF|F|Desc|DOS|Unix|Mac)$/.test(n); if (path && d.has(N('EF'))) continue; if (n === 'JS' && str(v)) { if (spoken(textFrom(v), match)) hit('hidden', d, k); } else if (str(v)) { if (match(textFrom(v))) hit(path || n === 'F' ? 'mark' : field && n === 'T' ? 'field' : m && SHOWN.has(n) ? 'mark' : 'hidden', d, k); } else if (field && v instanceof L.PDFName && (n === 'V' || n === 'AS') && match(v.decodeText())) hit('mark', d, k); else if (!(v instanceof L.PDFRef)) go(v, n, m, depth + 1); } }
+      else if (d instanceof L.PDFArray) for (let i = 0; i < d.size(); i++) { const v = d.get(i), inks = i === 1 && [N('Separation'), N('DeviceN')].includes(d.get(0)); if (inks && v instanceof L.PDFName && match(v.decodeText())) hit('ink', d, 1); if (inks && v instanceof L.PDFArray) v.asArray().forEach((q, j) => { if (q instanceof L.PDFName && match(q.decodeText())) hit('ink', v, j); }); if (str(v)) { if (match(textFrom(v))) hit(mark && SHOWN.has(key) ? 'mark' : 'hidden', d, i); } else if (!(v instanceof L.PDFRef)) go(v, key, mark, depth + 1); }
+    };
+    for (const [, x] of ctx.enumerateIndirectObjects()) { if (str(x)) { if (match(textFrom(x))) hit('hidden', null, x); } else go(x, '', false, 0); }
+  }
+  function lettersIn(L, b, res, fonts) { // every letter a set of instructions would draw, in order
+    let f = null, s = ''; const F = res?.lookup?.(L.PDFName.of('Font')), stack = [];
+    const say = v => { if (!f) return; for (let i = 0; i < v.length; i += f.two ? 2 : 1) s += f.uni.get(f.two ? v[i] * 256 + (v[i+1] || 0) : v[i]) || ''; };
+    const kept = d => { if (d?.t === 'dict') for (let i = 0; i + 1 < d.v.length; i += 2) if (d.v[i].t === 'name' && /^(ActualText|Alt|E)$/.test(d.v[i].v) && d.v[i+1].t === 'str') { const q = d.v[i+1].v; s += ' ' + (q[0] === 254 ? new TextDecoder('utf-16be').decode(new Uint8Array(q.slice(2))) : new TextDecoder('windows-1252').decode(new Uint8Array(q))) + ' '; } };
+    for (const [op, a] of lex(b)) { if (op === 'q') stack.push(f); else if (op === 'Q') f = stack.pop() ?? f; else if (op === 'Tf') { const d = F?.lookup?.(L.PDFName.of(a[0]?.v ?? '')); f = d instanceof L.PDFDict ? fontInfo(L, d, fonts) : null; } else if (op === 'Tj' || op === "'") say(a[0]?.v || []); else if (op === '"') say(a[2]?.v || []); else if (op === 'TJ') for (const x of a[0]?.v || []) { if (x.t === 'str') say(x.v); else if (x.v < -180) s += ' '; } else if (op === 'BDC' || op === 'DP') kept(a[1]); else if (/^(Td|TD|Tm|T\*|ET)$/.test(op)) s += '\u0001'; }
+    return s;
+  }
+  /* The finished file, opened again and searched from end to end. away: the phrases that no page shows any more. */
+  async function hunt(L, bytes, password, phrases, words = [], away = phrases) {
+    const N = s => L.PDFName.of(s), doc = await L.PDFDocument.load(bytes, { updateMetadata: false, ...(password ? { password } : {}) }), ctx = doc.context, match = finder(phrases, words), fonts = new Map(), out = { hidden: [], pages: [], marks: 0 }; if (!match.any) return out;
+    const off = finder(away, words), hits = (t, f = off) => f(t.replace(/\u0001/g, '')) || f(t.replace(/\u0001/g, ' ')), looks = new Set();
+    strings(L, ctx, match, kind => { if (kind === 'mark' || kind === 'field') out.marks++; else out.hidden.push('text'); });
+    const reach = (x, set, n = 0) => { if (!(x instanceof L.PDFStream) || set.has(x) || n > 12) return; set.add(x); const X = x.dict.lookup(N('Resources'))?.lookup?.(N('XObject')); if (X instanceof L.PDFDict) for (const [k] of X.entries()) reach(X.lookup(k), set, n + 1); };
+    const skip = new Set(), pass = v => { if (v instanceof L.PDFStream) skip.add(v); else if (v instanceof L.PDFArray) v.asArray().forEach((_, i) => pass(v.lookup(i))); else if (v instanceof L.PDFDict) for (const [k] of v.entries()) skip.add(v.lookup(k)); };
+    for (const [, x] of ctx.enumerateIndirectObjects()) { const d = x instanceof L.PDFStream ? x.dict : x; if (d instanceof L.PDFDict) for (const k of ['FontFile', 'FontFile2', 'FontFile3', 'ToUnicode', 'CIDToGIDMap', 'CIDSet', 'Encoding', 'CharProcs', 'EF', 'JS']) if (d.has(N(k))) pass(d.lookup(N(k))); }
+    const own = new Set(); for (const [, x] of ctx.enumerateIndirectObjects()) if (x instanceof L.PDFDict) { for (const k of ['V', 'RV', 'RC', 'DV']) { const s = x.lookup(N(k)); if (s instanceof L.PDFStream && !own.has(s)) { own.add(s); skip.add(s); if (match(new TextDecoder().decode(plainOf(L, s)).replace(/\0/g, ''))) out.marks++; } } const js = x.lookup(N('JS')); if (js instanceof L.PDFStream && spoken(new TextDecoder('latin1').decode(plainOf(L, js)).replace(/\0/g, ''), match)) out.hidden.push('js'); }
+    doc.getPages().forEach((p, i) => { if (match(tagWords(pageBytes(L, p)))) out.hidden.push('tags'); pass(p.node.Contents()); const res = p.node.Resources(); if (hits(lettersIn(L, pageBytes(L, p), res, fonts))) out.pages.push(i); const an = p.node.Annots(); if (an) for (let k = 0; k < an.size(); k++) { const ap = an.lookup(k)?.lookup?.(N('AP')); if (ap instanceof L.PDFDict) for (const [q] of ap.entries()) { const v = ap.lookup(q); if (v instanceof L.PDFDict) for (const [z] of v.entries()) reach(v.lookup(z), looks); else reach(v, looks); } } });
+    for (const [, x] of ctx.enumerateIndirectObjects()) {
+      if (x instanceof L.PDFInvalidObject && match(new TextDecoder('latin1').decode(x.data).replace(/\0/g, ''))) out.hidden.push('part');
+      if (!(x instanceof L.PDFStream)) continue; const sub = x.dict.lookup(N('Subtype'))?.decodeText?.(), type = x.dict.lookup(N('Type'))?.decodeText?.();
+      if (sub === 'Form' || x.dict.has(N('PatternType'))) { if (!looks.has(x) && match(tagWords(plainOf(L, x)))) out.hidden.push('tags'); const t = lettersIn(L, plainOf(L, x), x.dict.lookup(N('Resources')), fonts); if (looks.has(x)) { if (hits(t, match)) out.marks++; } else if (hits(t)) out.pages.push(-1); }
+      else if (sub !== 'Image' && type !== 'EmbeddedFile' && !skip.has(x) && !['N', 'FunctionType', 'ShadingType'].some(k => x.dict.has(N(k)))) { let b; try { b = plainOf(L, x); } catch { continue; } if (match(new TextDecoder().decode(b).replace(/\0/g, ''))) out.hidden.push('details'); }
+    }
+    return out;
+  }
   // Is this word (as PDF.js or the scan reader gives it) inside an area that was erased or typed over?
   function inRegions(it, rs, slack = 0) {
     if (!rs.length) return false; const t = it.transform, h = Math.hypot(t[2], t[3]) || 1, l = Math.hypot(t[0], t[1]) || 1, ux = t[0] / l * it.width, uy = t[1] / l * it.width, vx = t[2] / h * h * .5, vy = t[3] / h * h * .5;
@@ -555,6 +647,7 @@ const Core = (() => {
     return rs.some(({ r }) => Math.min(b, r[2]) - Math.max(a, r[0]) > Math.min(1.5, (b - a) * .15) + slack && Math.min(d, r[3]) - Math.max(c, r[1]) > (d - c) * .2);
   }
   // The parts of a page whose words must go: erased boxes, and lines that were typed over.
+  const boxOf = o => { const m = frame(o), p = app(m, 0, 0), q = app(m, o.w, o.h); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; };
   function regionsOf(objs) {
     const R = (o, w, h) => { const m = frame(o), p = app(m, 0, 0), q = app(m, w, h); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; };
     return objs.map(o => o.t === 'box' && o.fill ? { r: R(o, o.w, o.h), erase: true, o } : o.t === 'text' && o.bg ? { r: o.was ? R(o.was, o.was.w, o.was.h) : R(o, o.cw || o.w, o.ch || o.h), o } : null).filter(Boolean);
@@ -563,6 +656,42 @@ const Core = (() => {
   /* Writes the finished PDF.
      L: pdf-lib. doc: {sources:{id:{kind,bytes}}, pages, forms:{src:{field:value}}, assets:{id:{bytes,type}}}
      raster(o): optional, returns PNG bytes for text that the built-in PDF fonts cannot spell. */
+  // An opened password file keeps its old index inside, which would make the new copy look locked.
+  function unlock(L, d) { const N = s => L.PDFName.of(s); delete d.context.trailerInfo.Encrypt; for (const [r, x] of d.context.enumerateIndirectObjects()) if (x instanceof L.PDFStream && [N('XRef'), N('ObjStm')].includes(x.dict.get(N('Type'))) || x instanceof L.PDFInvalidObject && /\/(XRef|ObjStm)\b/.test(new TextDecoder('latin1').decode(x.data.slice(0, 2000)))) d.context.delete(r); }
+  // Every picture a finished page draws over an erased area, with its place on the page. bad: one that shouldn't be there at all.
+  async function picturesUnder(L, bytes, password, pages) {
+    const N = s => L.PDFName.of(s), d = await L.PDFDocument.load(bytes, { updateMetadata: false, ...(password ? { password } : {}) }), out = [];
+    d.getPages().forEach((page, i) => {
+      const all = pages[i] ? regionsOf(pages[i].objs) : []; if (!all.some(g => g.erase)) return;
+      const walk = (b, res, m0, n) => { let m = m0; const st = []; for (const [op, a] of lex(b)) {
+        if (op === 'q') st.push(m); else if (op === 'Q') m = st.pop() || m; else if (op === 'cm') m = mul(m, a.map(x => x.v)); else if (op === 'BI' || op === 'Do') {
+          const name = a[0]?.v || '', x = op === 'Do' ? res?.lookup?.(N('XObject'))?.lookup?.(N(name)) : null, kind = x?.dict?.lookup(N('Subtype'))?.decodeText?.();
+          if (kind === 'Form') { const t = x.dict.lookup(N('Matrix')), M = t instanceof L.PDFArray ? t.asArray().map((_, k) => t.lookup(k).asNumber()) : [1, 0, 0, 1, 0, 0]; if (n < 12) walk(plainOf(L, x), x.dict.lookup(N('Resources')) || res, mul(m, M), n + 1); continue; }
+          if (op === 'Do' && kind !== 'Image' || /^EraseTop/.test(name)) continue;
+          const c = [app(m, 0, 0), app(m, 1, 0), app(m, 0, 1), app(m, 1, 1)], X = c.map(q => q[0]), Y = c.map(q => q[1]), over = all.filter(g => g.erase && Math.min(Math.max(...X), g.r[2]) - Math.max(Math.min(...X), g.r[0]) > 1.5 && Math.min(Math.max(...Y), g.r[3]) - Math.max(Math.min(...Y), g.r[1]) > 1.5); if (!over.length) continue;
+          const page = name === 'Pic', mine = /^EraseIm/.test(name); if (!x || !page && !mine) { out.push({ i, bad: true }); continue; }
+          const num = k => x.dict.lookup(N(k))?.asNumber?.(), f = x.dict.lookup(N('Filter'));
+          out.push({ i, m, w: num('Width'), h: num('Height'), jpeg: f === N('DCTDecode') ? x.contents : null, raw: f === N('DCTDecode') ? null : plainOf(L, x), areas: page ? all.map(g => ({ r: g.r, fill: g.o.fill || g.o.bg })) : over.map(g => ({ r: g.r, fill: '#000000' })) });
+        } } };
+      walk(pageBytes(L, page), page.node.Resources(), [1, 0, 0, 1, 0, 0], 0);
+    });
+    return out;
+  }
+  // Is every point of the erased areas in this picture its plain cover color? px: the picture's own pixels, n values each.
+  function isBlank(q, px, n) {
+    const { w, h } = q, back = inv(q.m), soft = q.jpeg ? 8 : 2, cs = q.areas.map(a => ({ r: a.r, c: [1, 3, 5].map(i => parseInt(a.fill.slice(i, i + 2), 16)) })), ux = Math.hypot(q.m[0], q.m[1]) / w, uy = Math.hypot(q.m[2], q.m[3]) / h, u = Math.max(ux, uy);
+    if (px.length < w * h * n) return false; let seen = 0;
+    for (const { r } of cs) {
+      const c = [[r[0], r[1]], [r[2], r[1]], [r[0], r[3]], [r[2], r[3]]].map(([x, y]) => app(back, x, y)), X = c.map(k => k[0] * w), Y = c.map(k => (1 - k[1]) * h), x1 = Math.min(w - 1, Math.floor(Math.max(...X))), y1 = Math.min(h - 1, Math.floor(Math.max(...Y)));
+      for (let y = Math.max(0, Math.ceil(Math.min(...Y))); y <= y1; y++) for (let x = Math.max(0, Math.ceil(Math.min(...X))); x <= x1; x++) {
+        const P = app(q.m, (x + .5) / w, 1 - (y + .5) / h); if (P[0] < r[0] + u || P[0] > r[2] - u || P[1] < r[1] + u || P[1] > r[3] - u) continue; seen++;
+        let want = null, edge = false; for (const g of cs) { const z = g.r, inX = Math.min(P[0] - z[0], z[2] - P[0]), inY = Math.min(P[1] - z[1], z[3] - P[1]), d = Math.min(inX, inY); if (d > 0) want = g.c; if (Math.abs(d) < soft * u) edge = true; }
+        const at = (y * w + x) * n, off = k => { let o = 0; for (let j = 0; j < 3; j++) o = Math.max(o, Math.abs(px[at + (n > 2 ? j : 0)] - k[j])); return o; };
+        if (edge ? cs.every(g => off(g.c) > 110) : off(want) > 40) return false;
+      }
+    }
+    return true;
+  }
   const FLAGGED = 'Sign-here flag';
   async function build(L, doc, raster, opt = {}) {
     const { PDFDocument, PDFName, PDFHexString, PDFString, PDFNumber, PDFRef, PDFDict, PDFArray, PDFStream } = L;
@@ -659,7 +788,7 @@ const Core = (() => {
       for (const p of made) p.node.set(N('Parent'), ref); out.pageCache?.invalidate?.();
     }
     // Erased and typed-over words are taken out of the page itself. Where that can't be sure, the page becomes a picture of itself.
-    const reuse = new Map(), infos = new Map(), asPicture = new Set(); let erased = false, cutAny = false;
+    const reuse = new Map(), infos = new Map(), asPicture = new Set(); let erased = false, cutAny = false; const dead = new Set();
     for (let i = 0; i < doc.pages.length; i++) {
       const p = doc.pages[i], page = made[i], rs = p.src ? regionsOf(p.objs) : []; if (!rs.length) continue; cutAny = true;
       const pdf = src(p.src).kind === 'pdf', r = opt.force?.has(i) ? { fail: 'again' } : pdf ? cut(L, out, page, rs, infos) : { fail: 'photo' };
@@ -671,23 +800,65 @@ const Core = (() => {
       } else rs.forEach((g, k) => { if (r.got[k].use) reuse.set(g.o, r.got[k].use); });
       for (const k of ['Thumb', 'PieceInfo', 'Metadata']) page.node.delete(N(k));
       const er = rs.filter(g => g.erase); if (!er.length) continue; erased = true; page.node.delete(N('StructParents'));
-      const an = page.node.Annots(), dead = new Set(); if (!an) continue;
-      for (let k = an.size() - 1; k >= 0; k--) { const d = an.lookup(k), q = d instanceof PDFDict && d.lookup(N('Rect')); if (!(q instanceof PDFArray)) continue; const [a, b, c2, d2] = q.asArray().map((_, j) => q.lookup(j).asNumber()), x0 = Math.min(a, c2), x1 = Math.max(a, c2), y0 = Math.min(b, d2), y1 = Math.max(b, d2);
-        if (er.some(({ r: z }) => Math.min(x1, z[2]) - Math.max(x0, z[0]) > Math.min(2, (x1 - x0) / 2) && Math.min(y1, z[3]) - Math.max(y0, z[1]) > Math.min(2, (y1 - y0) / 2))) { const ref = an.get(k); if (ref instanceof PDFRef) dead.add(ref.tag); an.remove(k); const pop = d.get(N('Popup')); if (pop instanceof PDFRef) for (let j = an.size() - 1; j >= 0; j--) if (an.get(j)?.tag === pop.tag) an.remove(j); k = Math.min(k, an.size()); } }
-      if (dead.size) pruneFields(dead);
+      const an = page.node.Annots(); if (!an) continue;
+      for (let k = 0; k < an.size(); k++) { const d = an.lookup(k), q = d instanceof PDFDict && d.lookup(N('Rect')); if (!(q instanceof PDFArray) || q.size() < 4) continue; const [a, b, c2, d2] = q.asArray().map((_, j) => q.lookup(j).asNumber()), x0 = Math.min(a, c2), x1 = Math.max(a, c2), y0 = Math.min(b, d2), y1 = Math.max(b, d2);
+        const kind = d.lookup(N('Subtype'))?.decodeText?.(), area = Math.max(1, (x1 - x0) * (y1 - y0)), share = Math.max(...er.map(({ r: z }) => Math.max(0, Math.min(x1, z[2]) - Math.max(x0, z[0])) * Math.max(0, Math.min(y1, z[3]) - Math.max(y0, z[1])))) / area; if (['Square', 'Circle', 'Line', 'Polygon', 'PolyLine'].includes(kind) && share < .3) continue; // a big drawn frame around the words stays
+        if (er.some(({ r: z }) => Math.min(x1, z[2]) - Math.max(x0, z[0]) > Math.min(2, (x1 - x0) / 2) && Math.min(y1, z[3]) - Math.max(y0, z[1]) > Math.min(2, (y1 - y0) / 2))) { dead.add(d); if (!['Link', 'Widget', 'Popup'].includes(kind) && !notes.includes('comments')) notes.push('comments'); } }
     }
-    if (erased) { // copies of the words kept outside the pages
-      const cat = out.catalog, af = cat.lookup(N('AcroForm')); for (const k of ['Metadata', 'StructTreeRoot', 'MarkInfo', 'PieceInfo', 'SpiderInfo']) cat.delete(N(k)); if (af instanceof PDFDict) af.delete(N('XFA'));
-      for (const p of made) for (const k of ['StructParents', 'PieceInfo', 'Thumb']) p.node.delete(N(k));
-      const inf = out.context.lookup(out.context.trailerInfo.Info); if (inf instanceof PDFDict) for (const k of ['Title', 'Subject', 'Keywords', 'Author']) inf.delete(N(k));
-      const gone = (opt.gone || []).map(plain).filter(w => w.length > 2), tidyMarks = (d, n = 0) => { for (; d instanceof PDFDict && n < 5000; d = d.lookup(N('Next')), n++) { const t = d.lookup(N('Title')); try { if (t && gone.some(w => plain(t.decodeText()).includes(w))) d.set(N('Title'), PDFHexString.fromText('…')); } catch {} tidyMarks(d.lookup(N('First')), n + 1); } }; tidyMarks(cat.lookup(N('Outlines'))?.lookup?.(N('First')));
-      if (cat.lookup(N('Names'))?.lookup?.(N('EmbeddedFiles'))) notes.push('attached');
+    if (dead.size) { // with everything that hangs on them
+      const all = made.flatMap(p => { const an = p.node.Annots(); return an ? an.asArray().map((_, i) => an.lookup(i)).filter(d => d instanceof PDFDict) : []; });
+      for (let n = -1; n !== dead.size;) { n = dead.size; for (const d of all) { const pop = d.lookup(N('Popup')); if (dead.has(d)) { if (pop instanceof PDFDict) dead.add(pop); } else if (dead.has(d.lookup(N('IRT'))) || d.lookup(N('Subtype')) === N('Popup') && dead.has(d.lookup(N('Parent')))) dead.add(d); } }
+      const tags = new Set(); for (const p of made) { const an = p.node.Annots(); if (an) for (let k = an.size() - 1; k >= 0; k--) if (dead.has(an.lookup(k))) { const r = an.get(k); if (r instanceof PDFRef) tags.add(r.tag); an.remove(k); } }
+      const refs = out.context.enumerateIndirectObjects().filter(([, x]) => dead.has(x)).map(([r]) => r); refs.forEach(r => tags.add(r.tag)); pruneFields(tags); refs.forEach(r => out.context.delete(r));
+    }
+    if (cutAny) trimPages(L, out, made);
+    const lost = new Set(basePages.filter((_, i) => !wantBase.includes(i)).map(p => p.ref.tag));
+    if (erased || lost.size) { // copies of the words kept outside the pages
+      const cat = out.catalog, af = cat.lookup(N('AcroForm')); goTo();
+      for (const k of ['Metadata', 'StructTreeRoot', 'MarkInfo', 'PieceInfo', 'SpiderInfo', 'Threads']) cat.delete(N(k)); if (af instanceof PDFDict) af.delete(N('XFA'));
+      for (const p of made) for (const k of ['StructParents', 'PieceInfo', 'Thumb', 'Metadata', 'B']) p.node.delete(N(k));
+      const nm = cat.lookup(N('Names')), files = nm instanceof PDFDict && nm.lookup(N('EmbeddedFiles')); if (nm instanceof PDFDict) { for (const [k] of nm.entries()) if (k !== N('EmbeddedFiles')) nm.delete(k); }
+      marks();
+      if (erased) {
+        const inf = out.context.lookup(out.context.trailerInfo.Info); if (inf instanceof PDFDict) for (const [k] of inf.entries()) if (!['Producer', 'CreationDate', 'ModDate', 'Trapped'].includes(k.decodeText())) inf.delete(k);
+        if (holds()) notes.push('attached');
+        const hit = finder(opt.gone, opt.words); if (hit.any) {
+          const fix = [], busy = out.context.enumerateIndirectObjects().some(([, x]) => x instanceof PDFDict && (x.has(N('AA')) || x.has(N('JS')))) || !!(af instanceof PDFDict && af.has(N('CO'))); strings(L, out.context, hit, (kind, d, k) => { if (kind !== 'mark') fix.push([d, k, kind]); }); let n = 0;
+          for (const [d, k, kind] of fix) {
+            if (kind === 'ink') d.set(k, N('Ink' + ++n)); else if (!d) { for (const [r, x] of out.context.enumerateIndirectObjects()) if (x === k) out.context.assign(r, PDFHexString.fromText('…')); } else if (typeof k === 'number') d.set(k, PDFHexString.fromText('…'));
+            else if (kind === 'field') { if (!busy) d.set(k, PDFHexString.fromText('Field ' + ++n)); } // names of fields that programs refer to stay, and the app says so
+            else if (['JS', 'TU', 'TM', 'DV', 'Alt', 'ActualText', 'E', 'P'].includes(k.decodeText())) d.delete(k); else d.set(k, PDFHexString.fromText('…'));
+          }
+          for (const p of made) { const b = pageBytes(L, p); if (hit(tagWords(b))) p.node.set(N('Contents'), out.context.register(out.context.flateStream(plainTags(b)))); }
+          for (const [r, x] of out.context.enumerateIndirectObjects()) if (isForm(L, x)) { const b = plainOf(L, x); if (hit(tagWords(b))) { const s = out.context.flateStream(plainTags(b)); for (const [k, v] of x.dict.entries()) if (!['Length', 'Filter', 'DecodeParms'].includes(k.decodeText())) s.dict.set(k, v); out.context.assign(r, s); } }
+        }
+        const oc = cat.lookup(N('OCProperties'))?.lookup?.(N('OCGs')); if (opt.shows && oc instanceof PDFArray) for (let i = 0; i < oc.size(); i++) { const g = oc.lookup(i), t = g?.lookup?.(N('Name')); if (t && !opt.shows(textFrom(t))) g.set(N('Name'), PDFHexString.fromText('Layer ' + (i + 1))); }
+        for (const [, x] of out.context.enumerateIndirectObjects()) { const d = x instanceof PDFStream ? x.dict : x; if (d instanceof PDFDict && !(x instanceof L.PDFPageLeaf) && d !== cat) { d.delete(N('PieceInfo')); if (d.lookup(N('Metadata')) instanceof PDFStream) d.delete(N('Metadata')); } js(x); }
+      }
+    }
+    function js(x, n = 0) { // small programs kept as separate pieces
+      const d = x instanceof PDFStream ? x.dict : x; if (n > 40) return; if (d instanceof PDFDict) { const s = d.lookup(N('JS')); if (s instanceof PDFStream && spoken(new TextDecoder('latin1').decode(plainOf(L, s)).replace(/\0/g, ''), finder(opt.gone, opt.words))) d.delete(N('JS')); for (const [, v] of d.entries()) if (v instanceof PDFDict || v instanceof PDFArray) js(v, n + 1); } else if (d instanceof PDFArray) for (const v of d.asArray()) if (v instanceof PDFDict || v instanceof PDFArray) js(v, n + 1);
+    }
+    function holds() { let n = false; const go = (x, k = 0) => { const d = x instanceof PDFStream ? x.dict : x; if (n || k > 30) return; if (d instanceof PDFDict) { if (d.has(N('EF'))) { n = true; return; } for (const [, v] of d.entries()) if (v instanceof PDFDict || v instanceof PDFArray) go(v, k + 1); } else if (d instanceof PDFArray) for (const v of d.asArray()) if (v instanceof PDFDict || v instanceof PDFArray) go(v, k + 1); }; for (const [r, x] of out.context.enumerateIndirectObjects()) go(x); return n; }
+    // Links and bookmarks that point to a place by name get the place itself, so the list of names can go.
+    function goTo() {
+      const cat = out.catalog, by = new Map(), tree = (d, n = 0) => { if (!(d instanceof PDFDict) || n > 40) return; const a = d.lookup(N('Names')), k = d.lookup(N('Kids')); if (a instanceof PDFArray) for (let i = 0; i + 1 < a.size(); i += 2) by.set(textFrom(a.lookup(i)), a.lookup(i + 1)); if (k instanceof PDFArray) for (let i = 0; i < k.size(); i++) tree(k.lookup(i), n + 1); };
+      tree(cat.lookup(N('Names'))?.lookup?.(N('Dests'))); const old = cat.lookup(N('Dests')); if (old instanceof PDFDict) for (const [k, v] of old.entries()) by.set(k.decodeText(), out.context.lookup(v)); if (!by.size) { cat.delete(N('Dests')); return; }
+      const fix = (d, k) => { const v = d.lookup(N(k)); if (!v || v instanceof PDFArray || v instanceof PDFDict) return; let t = by.get(textFrom(v)); if (t instanceof PDFDict) t = t.lookup(N('D')); if (t instanceof PDFArray) d.set(N(k), t.clone(out.context)); else d.delete(N(k)); }, go = (x, n = 0) => { if (n > 40) return; const d = x instanceof PDFStream ? x.dict : x; if (d instanceof PDFDict) { if (d.has(N('Dest'))) fix(d, 'Dest'); if (d.lookup(N('S')) === N('GoTo')) fix(d, 'D'); for (const [, v] of d.entries()) if (v instanceof PDFDict || v instanceof PDFArray) go(v, n + 1); } else if (d instanceof PDFArray) for (const v of d.asArray()) if (v instanceof PDFDict || v instanceof PDFArray) go(v, n + 1); };
+      for (const [, x] of out.context.enumerateIndirectObjects()) go(x); cat.delete(N('Dests'));
+    }
+    function marks() { // bookmarks to pages that were taken out go with them
+      const quiet = d => { const t = d.lookup(N('Title')); return erased && t && opt.shows && !opt.shows(textFrom(t)); }; if (!lost.size && !(erased && opt.shows)) return; const root = out.catalog.lookup(N('Outlines')); if (!(root instanceof PDFDict)) return; const seen = new Set();
+      const page = d => { let t = d.lookup(N('Dest')); if (!t) { const a = d.lookup(N('A')); if (a instanceof PDFDict && a.lookup(N('S')) === N('GoTo')) t = a.lookup(N('D')); } const r = t instanceof PDFArray && t.size() ? t.get(0) : null; return r instanceof PDFRef ? r.tag : null; };
+      const list = par => { const l = []; for (let r = par.get(N('First')); r instanceof PDFRef && !seen.has(r.tag);) { seen.add(r.tag); const d = out.context.lookup(r); if (!(d instanceof PDFDict)) break; const next = d.get(N('Next')), kids = list(d); const mum = quiet(d); if (mum && !notes.includes('marks')) notes.push('marks'); if (mum || lost.has(page(d))) { l.push(...kids); out.context.delete(r); } else { link(d, r, kids); l.push([r, d]); } r = next; } return l; };
+      const link = (d, ref, kids) => { for (const k of ['First', 'Last', 'Count']) d.delete(N(k)); if (!kids.length) return; d.set(N('First'), kids[0][0]); d.set(N('Last'), kids.at(-1)[0]); d.set(N('Count'), PDFNumber.of(kids.length)); kids.forEach(([, k], i) => { k.set(N('Parent'), ref); i ? k.set(N('Prev'), kids[i - 1][0]) : k.delete(N('Prev')); i < kids.length - 1 ? k.set(N('Next'), kids[i + 1][0]) : k.delete(N('Next')); }); };
+      const ref = out.catalog.get(N('Outlines')), kids = list(root); if (!kids.length || !(ref instanceof PDFRef)) out.catalog.delete(N('Outlines')); else link(root, ref, kids);
     }
     // A line whose wording was changed keeps its own font when that font has every letter needed.
     if (reuse.size) for (const p of made.slice(0, 60)) cut(L, out, p, [], infos);
     const looks = (o, u) => o.color === o.c0 && u.ink ? '#' + u.ink.map(v => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('') : o.color;
     function sameFont(o) {
-      const u = reuse.get(o); if (!u || !o.same) return null; const back = new Map(), f = u.f; for (const [c2, s] of f.uni) if ((f.whole || f.seen.has(c2)) && s.length === 1 && !back.has(s)) back.set(s, c2);
+      const u = reuse.get(o.orig || o); if (!u || !o.same) return null; const back = new Map(), f = u.f; for (const [c2, s] of f.uni) if ((f.whole && f.w(c2) > 0 || f.seen.has(c2)) && s.length === 1 && !back.has(s)) back.set(s, c2);
       const rows = []; for (const l of o.lines) { const r = []; for (const ch of l) { const c2 = back.get(ch) ?? (ch === '’' ? back.get("'") : ch === "'" ? back.get('’') : undefined); if (c2 == null && ch !== ' ') { notes.push('font'); return null; } r.push(c2 ?? null); } rows.push(r); }
       return { u, rows, look: looks(o, u), ref: out.context.getObjectRef(f.d) || out.context.register(f.d) };
     }
@@ -712,7 +883,8 @@ const Core = (() => {
           if (kids instanceof PDFArray) { prune(kids); if (!kids.size()) arr.remove(i); }
         }
       };
-      prune(af.lookup(N('Fields')));
+      const co = af.lookup(N('CO')), top = af.lookup(N('Fields')); prune(top); if (!(co instanceof PDFArray)) return;
+      const live = new Set(), all = a => { if (a instanceof PDFArray) for (let i = 0; i < a.size(); i++) { const d = a.lookup(i); if (d instanceof PDFDict && !live.has(d)) { live.add(d); all(d.lookup(N('Kids'))); } } }; all(top); for (let i = co.size() - 1; i >= 0; i--) if (!live.has(co.lookup(i))) co.remove(i); if (!co.size()) af.delete(N('CO'));
     }
 
     const fonts = {}, images = {};
@@ -733,7 +905,8 @@ const Core = (() => {
         page.pushOperators(...ops, op('ET'), op('Q'));
       }
       // Highlights go under the other marks, as they do on screen.
-      for (const o of [...objs.filter(o => o.t === 'hl'), ...objs.filter(o => o.t !== 'hl')]) {
+      for (let o of [...objs.filter(o => o.t === 'hl'), ...objs.filter(o => o.t !== 'hl')]) {
+        const late = rs.some(g => g.erase && objs.indexOf(g.o) < objs.indexOf(o)); const over = rs.filter(g => g.erase && g.o !== o && objs.indexOf(g.o) > objs.indexOf(o)).map(g => g.r); if (over.length && !(o.t === 'box' && o.fill)) { o = await under(o, over); if (!o) continue; }
         if (o.t === 'note') { note(page, o); continue; } if (o.t === 'flag') { await flag(page, o); continue; }
         const ops = [op('q'), cm(frame(o))];
         if (o.t === 'hl') {
@@ -753,8 +926,8 @@ const Core = (() => {
           if (o.fill) ops.push(op('rg', ...rgb(o.fill)), rect(0, 0, o.w, o.h), op('f'));
           else ops.push(op('RG', ...rgb(o.color)), op('w', o.lw), rect(o.lw/2, o.lw/2, o.w-o.lw, o.h-o.lw), op('S'));
         } else if (o.t === 'img') {
-          const im = await image(o.asset);
-          ops.push(cm([o.w, 0, 0, -o.h, 0, o.h]), op('Do', page.node.newXObject('Im', im.ref)));
+          const im = o.clipped || await image(o.asset);
+          ops.push(cm([o.w, 0, 0, -o.h, 0, o.h]), op('Do', page.node.newXObject(late ? 'EraseTop' : 'EraseIm', im.ref)));
         } else if (o.t === 'text') {
           const own = sameFont(o);
           if (own) { // the line's own font, size for size, set straight on the page
@@ -762,19 +935,19 @@ const Core = (() => {
             const wide = r => r.reduce((n, c2) => n + (c2 == null ? .26 : u.f.w(c2)) + u.tc, 0) * hz, gaps = r => r.filter(c2 => c2 == null || u.f.uni.get(c2) === ' ').length, big = Math.max(...rows.map(wide)), tight = o.max && big > o.max ? Math.max(.86, o.max / big) : 1, M = u.m.slice(0, 4).map((v, i2) => v * k * (i2 < 2 ? tight : 1));
             const even = rows.length === 1 && u.w0 > u.wn * 1.01 + .5 && gaps(rows[0]) > 2 && wide(rows[0]) < u.w0 * k && wide(rows[0]) > u.w0 * k * .84 ? (u.w0 * k - wide(rows[0])) / gaps(rows[0]) / hz * 1000 : 0; // a line that filled the column still does
             const put = [op('q'), op('BT'), op('rg', ...rgb(look)), op('Tr', 0), op('Tf', key, 1), op('Tc', u.tc * 1)];
-            rows.forEach((r, n) => { const at = app(fr, 0, o.size * (BASE + n * LEAD)), arr = []; let h = ''; const end = () => { if (h) arr.push(PDFHexString.of(h)); h = ''; }; for (const c2 of r) { if (c2 == null) { end(); arr.push(PDFNumber.of(-260 - even)); } else { h += c2.toString(16).padStart(u.f.two ? 4 : 2, '0'); if (even && u.f.uni.get(c2) === ' ') { end(); arr.push(PDFNumber.of(-even)); } } } end(); put.push(op('Tm', ...M.map(v => PDFNumber.of(+v.toFixed(5))), at[0], at[1]), op('TJ', out.context.obj(arr))); });
+            rows.forEach((r, n) => { const at = app(fr, 0, o.size * (BASE + n * LEAD)), arr = []; let h = ''; const end = () => { if (h) arr.push(PDFHexString.of(h)); h = ''; }; let run = 0; for (const c2 of r) { const step = (c2 == null ? .26 + even / 1000 : u.f.w(c2) + u.tc + (even && u.f.uni.get(c2) === ' ' ? even / 1000 : 0)) * hz * tight, hide = o.hides?.(run, run + step, n); run += step; if (hide) { end(); arr.push(PDFNumber.of(-step / hz / tight * 1000)); continue; } if (c2 == null) { end(); arr.push(PDFNumber.of(-260 - even)); } else { h += c2.toString(16).padStart(u.f.two ? 4 : 2, '0'); if (even && u.f.uni.get(c2) === ' ') { end(); arr.push(PDFNumber.of(-even)); } } } end(); put.push(op('Tm', ...M.map(v => PDFNumber.of(+v.toFixed(5))), at[0], at[1]), op('TJ', out.context.obj(arr))); });
             page.pushOperators(...put, op('ET'), op('Q')); continue;
           }
-          const f = await font(o), sx = (o.sx || 1) * (o.tight || 1), dye = reuse.has(o) ? looks(o, reuse.get(o)) : o.color; let enc;
-          const ls = o.lines.map(l => l.replace(/\t/g, '    ')); enc = ls.every(l => spells(f, l)) ? ls.map(l => f.encodeText(l)) : null;
+          const f = await font(o), sx = (o.sx || 1) * (o.tight || 1), dye = reuse.has(o.orig || o) ? looks(o, reuse.get(o.orig || o)) : o.color; let enc;
+          const ls = o.lines.map(l => l.replace(/\t/g, '    ')); enc = ls.every(l => spells(f, l)) ? ls.map(l => f.encodeText(l)) : null; const at = (l, i) => f.widthOfTextAtSize(l.slice(0, i), o.size) * sx;
           if (enc) {
             const key = page.node.newFontDictionary('F', f.ref);
             ops.push(op('rg', ...rgb(dye)), op('BT'), op('Tf', key, o.size));
-            enc.forEach((e, n) => ops.push(op('Tm', sx, 0, 0, -1, 0, o.size*(BASE + n*LEAD)), op('Tj', e)));
+            enc.forEach((e, n) => { const put = (x, h) => ops.push(op('Tm', sx, 0, 0, -1, x, o.size*(BASE + n*LEAD)), op('Tj', h)); if (!o.hides) return put(0, e); const l = ls[n]; let s = '', x0 = 0; for (let i = 0; i <= l.length; i++) { const hide = i < l.length && o.hides(at(l, i), at(l, i + 1), n); if (i < l.length && !hide) { if (!s) x0 = at(l, i); s += l[i]; } else if (s) { put(x0, f.encodeText(s)); s = ''; } } });
             ops.push(op('ET'));
           } else if (raster) {
-            const png = await raster(o), im = await out.embedPng(png.bytes);
-            ops.push(cm([png.w, 0, 0, -png.h, 0, png.h]), op('Do', page.node.newXObject('Im', im.ref)));
+            const png = await raster(o.hides ? { ...o, lines: o.lines.map((l, n) => { const c = [...l], w = o.w / Math.max(1, Math.max(...o.lines.map(q => [...q].length))); return c.map((ch, i) => o.hides(i * w, (i + 1) * w, n) ? '\u2007' : ch).join(''); }) } : o), im = await out.embedPng(png.bytes);
+            ops.push(cm([png.w, 0, 0, -png.h, 0, png.h]), op('Do', page.node.newXObject(late ? 'EraseTop' : 'EraseIm', im.ref)));
           }
         }
         ops.push(op('Q'));
@@ -782,6 +955,18 @@ const Core = (() => {
       }
     }
 
+    // A mark that was erased later: gone when it's fully inside the erased area, otherwise only the part outside stays.
+    async function under(o, over) {
+      const fr = frame(o), back = inv(fr), W = o.t === 'note' ? 20 : o.w, H = o.t === 'note' ? 20 : o.h, bx = (x0, y0, x1, y1) => { const p = app(fr, x0, y0), q = app(fr, x1, y1); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; };
+      const b = bx(0, 0, W, H), hit = over.filter(z => b[0] < z[2] && b[2] > z[0] && b[1] < z[3] && b[3] > z[1]); if (!hit.length) return o;
+      const lies = q => hit.some(z => q[0] >= z[0] - 1 && q[1] >= z[1] - 1 && q[2] <= z[2] + 1 && q[3] <= z[3] + 1); if (lies(b) || o.t === 'note' || o.t === 'flag') return null;
+      if (o.t === 'ink') { const kx = o.w / o.w0, ky = o.h / o.h0, pad = o.lw / 2, gone = (x, y) => { const p = app(fr, x * kx, y * ky); return hit.some(z => p[0] > z[0] - pad && p[0] < z[2] + pad && p[1] > z[1] - pad && p[1] < z[3] + pad); }, strokes = [];
+        for (const s of o.strokes) { const n = s.length / 2; if (n < 2) { if (!gone(s[0], s[1])) strokes.push(s); continue; } let run = []; const end = () => { if (run.length > 2) strokes.push(run); run = []; }; for (let i = 0; i < n; i++) { const x = s[2 * i], y = s[2 * i + 1], m = i ? Math.max(1, Math.ceil(Math.hypot(x - s[2 * i - 2], y - s[2 * i - 1]) / 4)) : 1; for (let j = i ? 1 : m; j <= m; j++) { const X = i ? s[2 * i - 2] + (x - s[2 * i - 2]) * j / m : x, Y = i ? s[2 * i - 1] + (y - s[2 * i - 1]) * j / m : y; if (gone(X, Y)) end(); else run.push(X, Y); } } end(); }
+        return strokes.length ? { ...o, strokes } : null; }
+      if (o.t === 'img') { const a = await opt.clip?.(doc.assets[o.asset], o, hit.map(z => [app(back, z[0], z[1]), app(back, z[2], z[1]), app(back, z[2], z[3]), app(back, z[0], z[3])])); if (!a) throw Error('erase'); return { ...o, clipped: await embed(a) }; }
+      if (o.t === 'text') return { ...o, orig: o, hides: (x0, x1, n) => { const q = bx(x0, o.size * (n * LEAD + .1), x1, o.size * (n * LEAD + 1.1)), w = q[2] - q[0] || 1, h = q[3] - q[1] || 1; return hit.some(z => (Math.min(q[2], z[2]) - Math.max(q[0], z[0])) / w > .2 && (Math.min(q[3], z[3]) - Math.max(q[1], z[1])) / h > .2); } };
+      return o;
+    }
     // A note is a real PDF comment, so other PDF apps can open it too.
     async function flag(page, o) { // a 'sign here' tag any PDF app can show, move or delete
       const c = out.context, m = frame(o), p = app(m, 0, 0), q = app(m, o.w, o.h), f = await font({ font: 'sans', bold: true }), W = o.w, H = o.h, e = f.encodeText(o.say), z = Math.min(H * .6, (W - 14) / f.widthOfTextAtSize(o.say, 1));
@@ -829,10 +1014,10 @@ const Core = (() => {
         else if (d instanceof PDFArray) for (let i = 0; i < d.size(); i++) { const v = d.get(i); if (dead(v)) d.set(i, L.PDFNull); else if (!(v instanceof PDFRef)) tidy(v); }
       }
     }
-    if (opt.password) out.encrypt({ userPassword: opt.password, ownerPassword: opt.password, permissions: { modifying: true, annotating: true, fillingForms: true, copying: true, printing: 'highResolution', contentAccessibility: true, documentAssembly: true } });
+    unlock(L, out); if (opt.password) out.encrypt({ userPassword: opt.password, ownerPassword: opt.password, permissions: { modifying: true, annotating: true, fillingForms: true, copying: true, printing: 'highResolution', contentAccessibility: true, documentAssembly: true } });
     return { bytes: await out.save({ updateFieldAppearances: false }), notes };
   }
-  return { FLAGGED, cut, regionsOf, inRegions, scan, labels, spots, kindOf, partyOf, mul, inv, app, mod, viewport, frame, strokePath, build, BASE, LEAD };
+  return { FLAGGED, picturesUnder, isBlank, unlock, cut, hunt, finder, bare, boxOf, regionsOf, inRegions, scan, labels, spots, kindOf, partyOf, mul, inv, app, mod, viewport, frame, strokePath, build, BASE, LEAD };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -935,7 +1120,7 @@ async function readImage(file, max, q = .88) {
   const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = el('canvas', { width: Math.max(1, Math.round(im.naturalWidth * k)), height: Math.max(1, Math.round(im.naturalHeight * k)) });
   const png = file.type === 'image/png', x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height);
   const type = png ? 'image/png' : 'image/jpeg', blob = await new Promise(r => c.toBlob(r, type, q));
-  const out = { type, bytes: new Uint8Array(await blob.arrayBuffer()), w: c.width, h: c.height }; c.width = 0; return out;
+  const out = { bytes: new Uint8Array(await blob.arrayBuffer()), w: c.width, h: c.height }, b = out.bytes; c.width = 0; out.type = b[0] === 255 && b[1] === 216 ? 'image/jpeg' : b[0] === 137 && b[1] === 80 ? 'image/png' : ''; if (!out.type) throw Error('type'); return out;
 }
 async function attach(id, src) { // makes a source ready to show
   if (src.kind === 'img') { live[id] = {}; return; }
@@ -961,7 +1146,7 @@ async function openFiles(files, into) {
   const got = []; let back = 0;
   try {
     for (const f of files) {
-      try { let src = await readFile(f), id = uid(); await attach(id, src); const u = await unflag(id, src).catch(() => null); if (u) { live[id].pdf.destroy?.(); delete live[id]; src = u.src; id = uid(); await attach(id, src); back += u.n; } got.push([id, src, await pagesOf(id, src)]); }
+      try { let src = await readFile(f), id = uid(); await attach(id, src); const u = await unflag(id, src).catch(() => null); if (u) { live[id].pdf.destroy?.(); delete live[id]; src = u.src; id = uid(); await attach(id, src); if (u.key) live[id].key = u.key; back += u.n; } got.push([id, src, await pagesOf(id, src)]); }
       catch (e) { if (e.message !== 'cancelled') toast(e.message === 'type' ? '“' + f.name + '” isn’t a PDF or a photo I can open.' : '“' + f.name + '” couldn’t be opened. It may be damaged.', 6000); }
     }
     if (!got.length) return;
@@ -1112,7 +1297,7 @@ async function rasterPage(p, s, cap, plain) { // plain: the page as it came, wit
     await page.render({ canvasContext: x, viewport: page.getViewport({ scale: k, rotation: Core.mod(p.base + p.rot) }), annotationMode: plain ? 0 : 2 }).promise;
   } else {
     const src = doc.sources[p.src]; if (!src.el) { src.el = new Image(); src.el.src = src.url = URL.createObjectURL(new Blob([src.bytes], { type: src.type })); await src.el.decode(); }
-    x.setTransform(...Core.viewport(p, k).t); x.transform(1, 0, 0, -1, 0, p.view[3]); x.drawImage(src.el, 0, 0, p.view[2], p.view[3]);
+    x.setTransform(...Core.viewport(p, k).t); x.transform(1, 0, 0, -1, 0, p.view[3]); x.drawImage(src.el, 0, 0, p.view[2], p.view[3]); x.setTransform(1, 0, 0, 1, 0, 0);
   }
   return c;
 }
@@ -1356,13 +1541,13 @@ async function replaceText(pt) { // takes the tapped line out and types a new on
   const tc = await textOf(pt.p), [px, py] = Core.app(Core.inv(pt.vp.t), pt.x, pt.y), R = pt.vp.R;
   const its = tc.items.filter(i => i.str?.trim()).map(i => { const m = Core.mul(Core.mul(pt.vp.t, i.transform), [1, 0, 0, 1, 0, 0]); return { i, x: m[4], y: m[5], w: i.width * pt.vp.scale, h: Math.hypot(i.transform[2], i.transform[3]) * pt.vp.scale, flat: Math.abs(m[1]) < .01 * Math.abs(m[0]) && m[0] > 0 }; });
   const t = its.find(k => k.flat && pt.x >= k.x - 6 && pt.x <= k.x + k.w + 6 && pt.y <= k.y + k.h * .4 + 4 && pt.y >= k.y - k.h - 4);
-  if (!t) return toast('No text found there. Tap right on the words.');
+  if (!t) return toast(its.some(k => !k.flat && (([x, y]) => x >= -4 && x <= k.i.width + 4 && y >= -.4 * k.h / pt.vp.scale && y <= k.h / pt.vp.scale + 2)((([a, b, , , e, f]) => { const l = Math.hypot(a, b) || 1, u = [a / l, b / l]; return [(px - e) * u[0] + (py - f) * u[1], -(px - e) * u[1] + (py - f) * u[0]]; })(k.i.transform))) ? 'Those words run sideways. Turn the page under Pages first, then tap them again.' : 'No text found there. Tap right on the words.', 6000);
   const row = its.filter(k => k.flat && k.i.fontName === t.i.fontName && Math.abs(k.y - t.y) < t.h * .3 && Math.abs(k.h - t.h) < t.h * .3).sort((a, b) => a.x - b.x); let a = row.indexOf(t), b = a; const gap = t.h * 1.1;
   while (a > 0 && row[a].x - row[a-1].x - row[a-1].w < gap) a--; while (b < row.length - 1 && row[b+1].x - row[b].x - row[b].w < gap) b++;
   let str = ''; for (let k = a; k <= b; k++) { if (k > a && row[k].x - row[k-1].x - row[k-1].w > t.h * .15 && !/\s$/.test(str)) str += ' '; str += row[k].i.str; }
   const x0 = row[a].x, x1 = row[b].x + row[b].w, size = +(t.h / pt.vp.scale).toFixed(1), fam = tc.styles[t.i.fontName]?.fontFamily || '';
   const cols = sampleAt(pt.v, x0 - 3, t.y - t.h * 1.0, x1 + 3, t.y + t.h * .3);
-  let bold = false, it = false; try { const n = (await live[pt.p.src].pdf.getPage(pt.p.idx + 1)).commonObjs.get(t.i.fontName).name; bold = /bold|black|heavy|semibold/i.test(n); it = /ital|obliq/i.test(n); } catch {}
+  let bold = false, it = false; try { const page = isBaked(pt.p) ? await baked.get(pt.p.id).pdf.getPage(1) : await live[pt.p.src].pdf.getPage(pt.p.idx + 1), n = await new Promise((ok, no) => { page.commonObjs.get(t.i.fontName, f => ok(f.name)); setTimeout(no, 1500); page.getOperatorList(); }); bold = /bold|black|heavy|semibold/i.test(n); it = /ital|obliq/i.test(n); } catch {}
   const f0 = fam === 'serif' ? 'serif' : fam === 'monospace' ? 'mono' : 'sans', S = pt.vp.scale, right = Math.min(pt.vp.width - 14 * S, Math.max(x1, ...its.map(k => k.x + k.w)), ...its.filter(k => k.x > x1 + 1 && Math.abs(k.y - t.y) < t.h * .6).map(k => k.x - t.h * .22));
   const r = await textSheet({ text: str, size, bold, color: cols.ink, font: f0 }, 'Change this text'); if (!r || (r.text === str && r.size === size && r.color === cols.ink && r.font === f0 && r.bold === bold)) return;
   const o = { t: 'text', ...boxAt(pt.p, pt.vp, x0, t.y - r.size * pt.vp.scale * Core.BASE, 1, 1), ...r, it, c0: cols.ink, bg: cols.paper, was: { ...boxAt(pt.p, pt.vp, x0 - .3 * S, t.y - t.h * .97, x1 - x0 + .6 * S, t.h * 1.27), a: R }, f0: [f0, bold], same: r.font === f0 && r.bold === bold, max: (right - x0) / S };
@@ -1850,11 +2035,40 @@ function eraseSame() {
   commit(); options(); toast('Erased “' + a.w + '” in ' + plural(a.l.length, 'more place') + '.', 5000);
 }
 // For pages where words can't be taken out one by one (scans, photos, unusual fonts): the page as a picture, with the erased parts gone.
+let crisp = false; // true: keep the page's picture exact instead of small, after a check that wasn't sure
 async function pagePicture(p, rs) {
-  const c = await rasterPage({ ...p, base: 0, rot: 0 }, 2.8 / (devicePixelRatio || 1), 1.3e7, true), x = c.getContext('2d'), k = c.width / (p.view[2] - p.view[0]);
+  const c = await rasterPage({ ...p, base: 0, rot: 0 }, 2.8 / (devicePixelRatio || 1), 1.3e7, true), x = c.getContext('2d'), k = c.width / (p.view[2] - p.view[0]); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
   for (const { r, o } of rs) { x.fillStyle = o.fill || o.bg; x.fillRect((r[0] - p.view[0]) * k - 1, (p.view[3] - r[3]) * k - 1, (r[2] - r[0]) * k + 2, (r[3] - r[1]) * k + 2); }
-  const blob = (t, q) => new Promise(r => c.toBlob(r, t, q)), a = await blob('image/jpeg', .9), b = await blob('image/png'), f = b && b.size < a.size * 1.3 ? b : a; c.width = 0;
+  const blob = (t, q) => new Promise(r => c.toBlob(r, t, q)), a = await blob('image/jpeg', .9), b = await blob('image/png'), f = b && (crisp || b.size < a.size * 1.3) ? b : a; c.width = 0;
   const words = hasText(p) ? await rawText(p).then(tc => tc.items.filter(i => i.str?.trim()).flatMap(i => Core.inRegions(i, rs, -1) ? keepWords(i, tc.styles, rs) : [i])) : []; return { type: f.type, bytes: new Uint8Array(await f.arrayBuffer()), words };
+}
+// The erased words, which of them no longer show anywhere (words, away), and which still do because they're also elsewhere (stay).
+async function wordsGone(pages, gone) {
+  const kept = [], stay = new Map(); for (const p of pages) for (const o of p.objs) if (o.t === 'box' && o.fill) { const w = await erased(p, o); if (w) gone.push(w); for (const f of live[p.src]?.pdf ? await annOf(p.src, p.idx) : []) { const b = Core.boxOf(o), r = f.rect; if (!r || Math.min(b[2], r[2]) - Math.max(b[0], r[0]) < 2 || Math.min(b[3], r[3]) - Math.max(b[1], r[1]) < 2) continue; if (!f.fieldType && f.subtype !== 'Link' && !(['Square', 'Circle', 'Line', 'Polygon', 'PolyLine'].includes(f.subtype) && (Math.min(b[2], r[2]) - Math.max(b[0], r[0])) * (Math.min(b[3], r[3]) - Math.max(b[1], r[1])) < .3 * Math.max(1, (r[2] - r[0]) * (r[3] - r[1])))) for (const v of [f.contentsObj?.str, f.richText?.str]) if (v?.trim()) gone.push(v.trim()); for (const v of [f.fieldValue, doc.forms[p.src]?.[f.fieldName]].flat()) if (typeof v === 'string' && v.trim().length > 2 && ['Tx', 'Ch'].includes(f.fieldType)) gone.push(v.trim()); } for (const q of p.objs) if (q.t === 'text' && p.objs.indexOf(q) < p.objs.indexOf(o)) { const [a, b] = [Core.boxOf(q), Core.boxOf(o)]; if (a[0] >= b[0] - 1 && a[1] >= b[1] - 1 && a[2] <= b[2] + 1 && a[3] <= b[3] + 1) gone.push(q.lines.join(' ')); } }
+  for (const p of pages) kept.push(' ' + Core.bare((hasText(p) ? glue((await textOf(p)).items) : '') + ' ' + p.objs.filter(o => o.t === 'text' && !gone.includes(o.lines.join(' '))).map(o => o.lines.join(' ')).join(' ')) + ' ');
+  const eastern = /[\u2e80-\u9fff\uac00-\ud7af]/, solid = kept.map(k => k.replace(/ /g, '')), shows = s => { const b = Core.bare(s || ''); return !b || kept.some(k => k.includes(' ' + b + ' ')) || eastern.test(b) && solid.some(k => k.includes(b.replace(/ /g, ''))); };
+  const all = new Set(kept.flatMap(k => k.trim().split(' '))), words = [...new Set(gone.flatMap(g => Core.bare(g).split(' ')))].filter(w => w.length > 2 && !all.has(w)), away = [];
+  for (const g of new Set(gone)) { const b = ' ' + Core.bare(g) + ' ', on = b.length > 4 ? kept.map((k, i) => k.includes(b) ? i + 1 : 0).filter(Boolean) : []; if (on.length) stay.set(g, on); else if (!kept.some(k => k.replace(/ /g, '').includes(b.replace(/ /g, '')))) away.push(g); }
+  const pairs = new Set(); for (const g of new Set(gone)) { // two words together, such as a first and last name
+    for (const [m] of g.matchAll(/\p{Lu}[\p{L}\p{N}'’-]*\.?(?:\s+\p{Lu}[\p{L}\p{N}'’-]*\.?)+|(?:[\d(+][\d().\/ -]{4,}\d)/gu)) { const b = Core.bare(m), on = b.length > 4 ? kept.map((k, i) => k.includes(' ' + b + ' ') ? i + 1 : 0).filter(Boolean) : []; if (on.length && ![...stay.keys()].some(k => k.includes(m))) stay.set(m, on); }
+    const w = Core.bare(g).split(' '); for (let i = 0; i + 1 < w.length; i++) if (w[i].length + w[i + 1].length > 3 && !kept.some(k => k.includes(' ' + w[i] + ' ' + w[i + 1] + ' '))) pairs.add(w[i] + ' ' + w[i + 1]); }
+  return { words, away, stay, shows, pairs: [...pairs] };
+}
+function glue(items) { let s = '', last = null; for (const it of items) { if (it.str == null) continue; const t = it.transform; if (last && it.str && (Math.abs(t[5] - last.transform[5]) > 2 || Math.abs(t[4] - last.transform[4] - last.width) > (Math.hypot(t[2], t[3]) || 10) * .15)) s += ' '; s += it.str; if (it.hasEOL) s += ' '; if (it.str) last = it; } return s; }
+// A picture that was partly erased later: the same picture with that part cut out. holes: corners in the picture's own points.
+async function clipPicture(a, o, holes) {
+  const im = new Image(), u = URL.createObjectURL(new Blob([a.bytes], { type: a.type })); im.src = u; await im.decode(); URL.revokeObjectURL(u); const c = el('canvas', { width: im.naturalWidth || im.width, height: im.naturalHeight || im.height }), x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-out';
+  for (const h of holes) { x.beginPath(); h.forEach(([X, Y], i) => x[i ? 'lineTo' : 'moveTo'](X / o.w * c.width, Y / o.h * c.height)); x.closePath(); x.fill(); x.lineWidth = 2; x.stroke(); }
+  const b = await new Promise(r => c.toBlob(r, 'image/png')); return { type: 'image/png', bytes: new Uint8Array(await b.arrayBuffer()) };
+}
+// The pictures in the finished file, taken out again and looked at point by point: an erased area may hold nothing but its cover color.
+async function notBlank(bytes, pages, password) {
+  const bad = new Set(); for (const q of await Core.picturesUnder(PDFLib, bytes, password, pages)) {
+    if (bad.has(q.i)) continue; if (q.bad || !q.w || !q.h) { bad.add(q.i); continue; } let px = q.raw, n = 0;
+    if (q.jpeg) { const im = new Image(), u = URL.createObjectURL(new Blob([q.jpeg], { type: 'image/jpeg' })); im.src = u; await im.decode(); URL.revokeObjectURL(u); const c = el('canvas', { width: q.w, height: q.h }), x = c.getContext('2d'); x.drawImage(im, 0, 0, q.w, q.h); px = x.getImageData(0, 0, q.w, q.h).data; n = 4; if (px[3] !== 255 || px[px.length - 1] !== 255) px = new Uint8Array(0); c.width = 0; } else n = px.length / (q.w * q.h);
+    if (![1, 3, 4].includes(n) || !Core.isBlank(q, px, n)) bad.add(q.i);
+  }
+  return bad;
 }
 // Opens the finished file again and looks for anything that should be gone.
 async function leftovers(bytes, pages, password) {
@@ -1899,9 +2113,9 @@ async function sendSheet() {
 }
 $('sdCopy').onclick = async () => { let ok = false; try { await navigator.clipboard.writeText($('sdV').value); ok = true; } catch { $('sdV').focus(); $('sdV').select(); try { ok = document.execCommand('copy'); } catch {} } toast(ok ? 'Message copied. Paste it where you send the file.' : 'Press and hold the message to copy it.'); };
 async function unflag(id, src) { // a file that comes back: our own flags have done their job, so they come off
-  const l = live[id]; if (!l?.pdf || l.key) return null; let n = 0; for (let i = 0; i < Math.min(l.pdf.numPages, 200); i++) n += (await annOf(id, i)).filter(a => a.subtype === 'Stamp' && a.titleObj?.str === Core.FLAGGED).length; if (!n) return null;
-  const L = PDFLib, d = await L.PDFDocument.load(src.bytes, { updateMetadata: false }); for (const p of d.getPages()) { const a = p.node.Annots(); if (!a) continue; for (let i = a.size() - 1; i >= 0; i--) { const t = a.lookup(i)?.lookup?.(L.PDFName.of('T')); if (t?.decodeText?.() === Core.FLAGGED) a.remove(i); } }
-  return { n, src: { ...src, bytes: await d.save({ updateFieldAppearances: false }) } };
+  const l = live[id]; if (!l?.pdf) return null; let n = 0; for (let i = 0; i < Math.min(l.pdf.numPages, 200); i++) n += (await annOf(id, i)).filter(a => a.subtype === 'Stamp' && a.titleObj?.str === Core.FLAGGED).length; if (!n) return null;
+  const L = PDFLib, d = await L.PDFDocument.load(src.bytes, { updateMetadata: false, ...(l.key ? { password: l.key } : {}) }); for (const p of d.getPages()) { const a = p.node.Annots(); if (!a) continue; for (let i = a.size() - 1; i >= 0; i--) { const t = a.lookup(i)?.lookup?.(L.PDFName.of('T')); if (t?.decodeText?.() === Core.FLAGGED) a.remove(i); } }
+  Core.unlock(L, d); return { n, key: l.key, src: { ...src, bytes: await d.save({ updateFieldAppearances: false }) } };
 }
 /* ---------- More tools ---------- */
 const stamp = (strokes, color, size = 14) => ({ hint: 'Tap each place it should go.', go: async pt => { const S = pt.vp.scale, X = pt.x / S, Y = pt.y / S, b = (await scanPage(pt.p).catch(() => null))?.boxes.find(b => X > b.x - 8 && X < b.x + b.w + 8 && Y > b.y - 8 && Y < b.y + b.h + 8);
@@ -1914,7 +2128,7 @@ const MORE = {
   date: () => setMode('place', { hint: 'Tap where the date should go.', go: pt => { const o = { t: 'text', ...boxAt(pt.p, pt.vp, pt.x, pt.y - tool.size * pt.vp.scale * .6, 1, 1), text: new Date().toLocaleDateString(), size: tool.size, bold: false, color: tool.text, font: 'sans' }; measure(o); addObj(pt, o); } }),
   numbers: () => numberPages(), read: () => readScan(), me: () => meSheet(), find: () => findBlanks(), oval: () => setMode('oval'), line: () => setMode('line'),
   night: () => { night = !night; prefs.set('night', night); document.body.classList.toggle('night', night); },
-  others: () => askOthers(), replace: () => setMode('replace'), box: () => setMode('box')
+  others: () => askOthers(), replace: () => setMode('replace'), cover: () => setMode('cover'), box: () => setMode('box')
 };
 $('more').onclick = async () => { if (!editable()) return; const v = await ask('morebox'); MORE[v]?.(); };
 let night = prefs.get('night', false); document.body.classList.toggle('night', night);
@@ -1965,14 +2179,24 @@ async function save(pages, name, straight) {
   if (straight) { $('svLock').checked = false; $('svKey').checked = !!key; } const how = straight ? 'ok' : await ask('savebox'); if (how === 'show') return startGuide(s => ['sign', 'init', 'date'].includes(s.k)); if (how !== 'ok') return;
   const password = $('svKey').checked ? $('svPass').value : ''; const lock = !$('svLockL').hidden && $('svLock').checked; if (!straight && !$('svLockL').hidden) prefs.set('lock', lock);
   const file = ($('svN').value.trim() || 'Document').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\.pdf$/i, '') + '.pdf';
-  if (pages.some(p => p.objs.some(o => o.t === 'box' && o.fill)) && !await confirmBox('Erased words may still be in the file', 'Some can stay in comments, bookmarks or filled-in forms. Don’t share this copy if they’re private. A fix is on its way.', 'Save anyway')) return;
-  busy('Making your PDF…'); await new Promise(r => setTimeout(r, 40)); let out; const wiped = pages.some(p => p.objs.some(o => o.t === 'box' && o.fill)), gone = []; if (wiped) for (const p of pages) for (const o of p.objs) if (o.t === 'box' && o.fill) { const w = await erased(p, o); if (w) gone.push(w); }
-  const make = force => Core.build(PDFLib, { ...doc, pages, keys: Object.fromEntries(Object.entries(live).map(([i, l]) => [i, l.key])) }, textPicture, { lock, password, shrink: $('svSmall').checked && shrink, picture: pagePicture, gone, force });
-  try { out = await make(); if (wiped) { busy('Checking that nothing erased is left…'); const bad = await leftovers(out.bytes, pages, password); if (bad.length) { out = await make(new Set(bad)); if ((await leftovers(out.bytes, pages, password)).length) throw Error('left'); } } } catch (e) { busy(); console.error(e); return toast(e.message === 'left' ? 'Not saved. Some erased words could still be found in the copy, so I stopped. Your marks are still here.' : 'This file couldn’t be saved with your changes. Your marks are still here.', 7000); }
+  busy('Making your PDF…'); await new Promise(r => setTimeout(r, 40)); let out; const wiped = pages.some(p => p.objs.some(o => o.t === 'box' && o.fill)), gone = []; let words = [], away = [], stay = new Map(), shows = wiped ? () => false : null, seek = gone; if (wiped) try { const w = await wordsGone(pages, gone); ({ words, away, stay, shows } = w); seek = [...gone, ...w.pairs]; } catch (e) { console.error(e); }
+  const named = wiped && Core.finder(seek, words), clean = named?.any && named(file.slice(0, -4)) ? 'Document.pdf' : file;
+  const make = force => Core.build(PDFLib, { ...doc, pages, keys: Object.fromEntries(Object.entries(live).map(([i, l]) => [i, l.key])) }, textPicture, { lock, password, shrink: $('svSmall').checked && shrink, picture: pagePicture, clip: clipPicture, gone: seek, words, shows, force });
+  let marks = 0; crisp = false; try { out = await make(); if (wiped) { busy('Checking that nothing erased is left…'); // every page with something erased, then the whole file, read back from the finished copy
+    const check = async () => { const bad = new Set([...await leftovers(out.bytes, pages, password), ...await notBlank(out.bytes, pages, password)]), h = await Core.hunt(PDFLib, out.bytes, password, seek, words, away); marks = h.marks; h.pages.forEach(i => i < 0 ? pages.forEach((p, k) => p.objs.some(o => o.t === 'box' && o.fill) && bad.add(k)) : bad.add(i)); return { bad: new Set([...bad].filter(i => pages[i].src)), left: bad.size > 0 || h.hidden.length > 0 }; };
+    let r = await check(); if (r.left) { crisp = true; if (r.bad.size) out = await make(r.bad); r = await check(); if (r.left) throw Error('left'); } } } catch (e) { busy(); console.error(e); return toast(e.message === 'left' ? 'Not saved. Something you erased could still be found in the copy, so I stopped. Your marks are still here.' : 'This file couldn’t be saved with your changes. Your marks are still here.', 7000); }
   busy(); const blob = new Blob([out.bytes], { type: 'application/pdf' });
   try {
-    await downloads.save({ filename: file, data: blob });
-    toast(out.notes.includes('attached') ? 'Your PDF is ready. The file also has other files attached inside it, and those weren’t changed.' : out.notes.includes('picture') && wiped ? 'Your PDF is ready, ' + sizeText(blob.size) + '. A page with something erased was saved as a picture.' : out.notes.includes('glyphs') ? 'Your PDF is ready. Some letters or emoji in the form fields may not show in every PDF app.' : 'Your PDF is ready, ' + sizeText(blob.size) + '.', 5000);
+    await downloads.save({ filename: clean, data: blob });
+    const first = [...stay][0], on = first && (first[1].length > 3 ? first[1].length + ' pages' : first[1].length > 1 ? 'pages ' + first[1].join(' and ') : 'page ' + first[1][0]), has = k => out.notes.includes(k), say = ['Your PDF is ready, ' + sizeText(blob.size) + '.'];
+    if (wiped) {
+      if (first) say.push('“' + (first[0].length > 40 ? first[0].slice(0, 38) + '…' : first[0]) + '” is still on ' + on + ', where you didn’t erase it.');
+      if (marks) say.push('Some erased words are still in a comment, link or form field that you didn’t erase.');
+      if (has('attached')) say.push('It has other files attached inside. I didn’t check those, and they may still hold the erased words.');
+      if (has('picture')) say.push('A page was saved as a picture, because its words couldn’t be taken out one by one.');
+      if (has('comments')) say.push('Comments touching the erased part went too.'); if (has('marks')) say.push('Some bookmarks were taken out too.');
+    } else if (has('glyphs')) say.push('Some letters or emoji in the form fields may not show in every PDF app.');
+    toast(say.join(' '), wiped ? 5000 + 2500 * (say.length - 1) : 5000);
   } catch (e) {
     toast({ declined: 'Not saved. Your marks are still here.', rate_limited: 'One moment, then press Save again.', too_large: 'This PDF is too large to save here. Try saving fewer pages at a time.' }[e.code] || 'Saving didn’t work. Your marks are still here, so try again.', 7000);
   }
