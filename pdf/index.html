@@ -206,10 +206,10 @@ header,#pages .bar:first-child{padding-top:calc(4px + env(safe-area-inset-top))}
   <button data-close="date" data-icon="date">Today’s date</button><button data-close="photo" data-icon="photo">Picture</button>
   <button data-close="note" data-icon="note">Note</button><button data-close="box" data-icon="box">Box</button>
   <button data-close="oval" data-icon="oval">Circle it</button><button data-close="line" data-icon="minus">Line</button>
-  <button data-close="replace" data-icon="text">Change text</button><button data-close="cover" data-icon="cover">Erase for good</button>
+  <button data-close="replace" data-icon="text">Change text</button>
   <button data-close="others" data-icon="out">Ask someone to sign</button><button data-close="night" data-icon="night">Dark pages</button>
   <button data-close="numbers" data-icon="blank">Page numbers</button><button data-close="read" data-icon="search">Read a scan</button>
-</div><p class="dim">Erase takes words, numbers and pictures out of the copy you save. Your original file isn’t changed.</p><div class="ends"><button class="plain" data-close="">Close</button></div></div></dialog>
+</div><div class="ends"><button class="plain" data-close="">Close</button></div></div></dialog>
 
 <dialog id="textbox" aria-labelledby="txT"><div class="col"><h2 id="txT"></h2><textarea id="txV" rows="3" aria-label="Text"></textarea><div class="chips" id="txMe"></div><div class="row" id="txStyle" style="align-items:center"></div>
   <select id="txFont" aria-label="Font"><option value="sans">Plain (Helvetica)</option><option value="serif">Book (Times)</option><option value="mono">Typewriter (Courier)</option></select>
@@ -1914,7 +1914,7 @@ const MORE = {
   date: () => setMode('place', { hint: 'Tap where the date should go.', go: pt => { const o = { t: 'text', ...boxAt(pt.p, pt.vp, pt.x, pt.y - tool.size * pt.vp.scale * .6, 1, 1), text: new Date().toLocaleDateString(), size: tool.size, bold: false, color: tool.text, font: 'sans' }; measure(o); addObj(pt, o); } }),
   numbers: () => numberPages(), read: () => readScan(), me: () => meSheet(), find: () => findBlanks(), oval: () => setMode('oval'), line: () => setMode('line'),
   night: () => { night = !night; prefs.set('night', night); document.body.classList.toggle('night', night); },
-  others: () => askOthers(), replace: () => setMode('replace'), cover: () => setMode('cover'), box: () => setMode('box')
+  others: () => askOthers(), replace: () => setMode('replace'), box: () => setMode('box')
 };
 $('more').onclick = async () => { if (!editable()) return; const v = await ask('morebox'); MORE[v]?.(); };
 let night = prefs.get('night', false); document.body.classList.toggle('night', night);
@@ -1965,13 +1965,14 @@ async function save(pages, name, straight) {
   if (straight) { $('svLock').checked = false; $('svKey').checked = !!key; } const how = straight ? 'ok' : await ask('savebox'); if (how === 'show') return startGuide(s => ['sign', 'init', 'date'].includes(s.k)); if (how !== 'ok') return;
   const password = $('svKey').checked ? $('svPass').value : ''; const lock = !$('svLockL').hidden && $('svLock').checked; if (!straight && !$('svLockL').hidden) prefs.set('lock', lock);
   const file = ($('svN').value.trim() || 'Document').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\.pdf$/i, '') + '.pdf';
+  if (pages.some(p => p.objs.some(o => o.t === 'box' && o.fill)) && !await confirmBox('Erased words may still be in the file', 'Some can stay in comments, bookmarks or filled-in forms. Don’t share this copy if they’re private. A fix is on its way.', 'Save anyway')) return;
   busy('Making your PDF…'); await new Promise(r => setTimeout(r, 40)); let out; const wiped = pages.some(p => p.objs.some(o => o.t === 'box' && o.fill)), gone = []; if (wiped) for (const p of pages) for (const o of p.objs) if (o.t === 'box' && o.fill) { const w = await erased(p, o); if (w) gone.push(w); }
   const make = force => Core.build(PDFLib, { ...doc, pages, keys: Object.fromEntries(Object.entries(live).map(([i, l]) => [i, l.key])) }, textPicture, { lock, password, shrink: $('svSmall').checked && shrink, picture: pagePicture, gone, force });
   try { out = await make(); if (wiped) { busy('Checking that nothing erased is left…'); const bad = await leftovers(out.bytes, pages, password); if (bad.length) { out = await make(new Set(bad)); if ((await leftovers(out.bytes, pages, password)).length) throw Error('left'); } } } catch (e) { busy(); console.error(e); return toast(e.message === 'left' ? 'Not saved. Some erased words could still be found in the copy, so I stopped. Your marks are still here.' : 'This file couldn’t be saved with your changes. Your marks are still here.', 7000); }
   busy(); const blob = new Blob([out.bytes], { type: 'application/pdf' });
   try {
     await downloads.save({ filename: file, data: blob });
-    toast(out.notes.includes('attached') ? 'Your PDF is ready. The file also has other files attached inside it, and those weren’t changed.' : out.notes.includes('picture') && wiped ? 'Your PDF is ready, ' + sizeText(blob.size) + '. A page with something erased was saved as a picture, so nothing hidden stays behind it.' : out.notes.includes('glyphs') ? 'Your PDF is ready. Some letters or emoji in the form fields may not show in every PDF app.' : 'Your PDF is ready, ' + sizeText(blob.size) + '.', 5000);
+    toast(out.notes.includes('attached') ? 'Your PDF is ready. The file also has other files attached inside it, and those weren’t changed.' : out.notes.includes('picture') && wiped ? 'Your PDF is ready, ' + sizeText(blob.size) + '. A page with something erased was saved as a picture.' : out.notes.includes('glyphs') ? 'Your PDF is ready. Some letters or emoji in the form fields may not show in every PDF app.' : 'Your PDF is ready, ' + sizeText(blob.size) + '.', 5000);
   } catch (e) {
     toast({ declined: 'Not saved. Your marks are still here.', rate_limited: 'One moment, then press Save again.', too_large: 'This PDF is too large to save here. Try saving fewer pages at a time.' }[e.code] || 'Saving didn’t work. Your marks are still here, so try again.', 7000);
   }
