@@ -1,17 +1,18 @@
 /* Keeps a complete copy of this app on the device. Each version has its own store, and saved files and settings live elsewhere, so an update never touches them. */
-const APP = 'pdf', NAME = APP + '-da062e4c15';
+const APP = 'pdf', NAME = APP + '-168a1bb61c';
 const FILES = {
  "fonts/hanken-grotesk-latin-wght-normal.woff2": "d13336905b9d4300fcc457ec86a8d1ae52b64ee16fa9e208c6e81e061af51c85",
- "icon-180.png": "cf2a79f9b5c0bf0b3b6a92746a7a8db69bee4c2870e6f6e05cc0f4d0f994d8e8",
- "icon-192.png": "b7e87139643e5cecd9500634cb2b23d829dd7072d45ce85e16f11f69fc93c1d8",
- "icon-512.png": "dbce54a3e30dbd1c1ced52c488dcf724afe8baecdf7fbefe17c1eff872c71e40",
- "index.html": "454c98c8ce6ec70d8566b2570d3442ca93c484c66359da6a1ae8dfece4bd9c90",
+ "icon-180.png": "fedeca2e790b3bc7ba7d38a64aefcedb1b5d71c7cbb456a9c042bcdab121ea88",
+ "icon-192.png": "5bd0a22023b108295c076039ab03140bf9172c4363b9cf8e70e223e437d487f5",
+ "icon-512.png": "0c978d5206db3ad0578fa27d3522edfd1ec6319814dd587e8ec98649ea3deb2d",
+ "icon-mask.png": "49b94edc6b346c3e727ad900cbefae274713ecb122b7c3f19a66354a835c98c4",
+ "index.html": "477296631db932fa85b3609e31d74b36df05551319912014a97b964531317971",
  "lib/pdf-lib.min.js": "278627f3a5e3efa95e77ab565f10831d3cdb9cbb617ef8388d6ff4bf962d4887",
  "lib/pdf.min.js": "978fd1b2d134a98e98966186a97777bebf87d8e770dadab1ece3687e21a5aa6c",
  "lib/pdf.worker.min.js": "38cde5311957b86bc3669f93e7d2566de333a90055ed6635bef60d9bf00e96f2",
- "licenses.txt": "96a9d785ae17e8e60af307c56f52cafc3dfee0af9eade702e61d8659a06857dd",
- "manifest.webmanifest": "18c9c28cc196becae1826dee4e48788a80156682a08e368200f5bc16d412c497",
- "phone.js": "9796c3fd464579d32e6ba49c5d5dfb67ad7fce7642fcbd16831dcf8ba7a35eec"
+ "licenses.txt": "2ce8d984d5f0aeda261013e1540e7b240ca5e22f7fc352c740d4842a2e69bd4b",
+ "manifest.webmanifest": "1096b6c8228dc4db1daa39b49a00a43a8b07561a3e3ffd50db8c5f48305e88bd",
+ "phone.js": "1c41e50ea2af651f2c0eae08a454c9277207a67ab98f8871db61d4bd11bdf8cc"
 };
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 self.addEventListener('install', e => e.waitUntil((async () => {

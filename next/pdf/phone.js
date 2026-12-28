@@ -9,20 +9,20 @@ window.Phone = (() => {
   let bar;
   function tell(text, label, act, ms) {
     bar?.remove();
-    bar = make('div', 'position:fixed;z-index:60;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:520px;margin:auto;background:#1c1c1e;color:#fff;border-radius:14px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:flex-end;box-shadow:0 4px 24px #0008;font:15px/1.4 system-ui,sans-serif');
+    bar = make('div', 'position:fixed;z-index:60;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom) + var(--lift, 0px));max-width:520px;margin:auto;background:#1c1c1e;color:#fff;border:1px solid #ffffff2e;border-radius:16px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:flex-end;box-shadow:0 4px 24px #0008;font:15px/1.4 system-ui,sans-serif');
     bar.setAttribute('role', 'status');
-    const me = bar, close = make('button', BTN + 'background:#3a3a3c;color:#fff', label ? 'Later' : 'OK');
+    bar.id = 'phonebar'; const me = bar, close = make('button', BTN + 'background:#3a3a3c;color:#fff', label ? 'Later' : 'OK');
     close.onclick = () => me.remove();
     bar.append(make('span', 'flex:1 1 200px', text), close);
-    if (label) { const b = make('button', BTN + 'background:#fff;color:#111', label); b.onclick = () => { me.remove(); act(); }; bar.append(b); }
+    if (label) { const b = make('button', BTN + 'background:#fff;color:#111', label); b.onclick = () => act(b, me); bar.append(b); }
     document.body.append(bar);
     if (ms) setTimeout(() => me.remove(), ms);
   }
 
   /* saving: the share sheet on a phone ("Save to Files", "Save Image"), a normal download on a computer */
   function tapToShare(file) { // iOS only opens the share sheet straight after a tap, so ask for one when making the file took too long
-    const d = make('dialog', 'border:0;border-radius:18px;padding:20px;max-width:340px;width:88vw;margin:auto;background:#fff;color:#111;font:17px/1.4 system-ui,sans-serif;color-scheme:light');
-    const row = make('div', 'display:flex;gap:10px;justify-content:flex-end;margin-top:16px'), no = make('button', BTN + 'background:#e9e9eb;color:#111', 'Not now'), yes = make('button', BTN + 'background:#111;color:#fff', 'Save or share');
+    const d = make('dialog', 'border:0;border-radius:18px;padding:20px;max-width:340px;width:88vw;margin:auto;background:light-dark(#fff,#2c2c2e);color:light-dark(#111,#fff);font:17px/1.4 system-ui,sans-serif');
+    const row = make('div', 'display:flex;gap:10px;justify-content:flex-end;margin-top:16px'), no = make('button', BTN + 'background:light-dark(#e9e9eb,#48484a);color:inherit', 'Not now'), yes = make('button', BTN + 'background:light-dark(#111,#fff);color:light-dark(#fff,#111)', 'Save or share');
     d.append(make('div', '', 'Your file is ready.'), row); row.append(no, yes); document.body.append(d); d.showModal();
     return new Promise((ok, bad) => {
       const end = (f, v) => { d.close(); d.remove(); f(v); };
@@ -52,16 +52,42 @@ window.Phone = (() => {
     if (ios && !installed) tell('To install: tap Share, then Add to Home Screen. Keep “Open as Web App” on and tap Add. Then use the icon, because it keeps its own files.');
     if (installed) navigator.storage?.persist?.().catch(() => {});
     if (!navigator.serviceWorker) return;
-    let reg; const had = !!navigator.serviceWorker.controller;
-    try { reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); } catch { return; }
-    const offer = () => { if (reg.waiting && navigator.serviceWorker.controller) tell('A new version is ready. Your saved things stay.', 'Update', () => { asked = true; reg.waiting?.postMessage('update'); }); };
-    let asked = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (asked) location.reload(); });
-    offer();
-    reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(); }); });
-    navigator.serviceWorker.ready.then(() => { if (installed && !had && !seen.get('ready')) { seen.set('ready'); tell('Ready. This app now works without internet.', null, null, 6000); } });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    const sw = navigator.serviceWorker, had = !!sw.controller; let reg, asked = false, told = false;
+    // The copy for offline use. If the download is cut short, say so once and try again as soon as there's a connection.
+    const short = () => { if (installed && !sw.controller && !reg?.active && !told) { told = true; tell(navigator.onLine === false ? 'You’re offline, and this app hasn’t finished saving itself yet. Open it once with internet.' : 'This app hasn’t finished saving itself for offline use. Keep it open for a moment while you’re online.'); } };
+    const get = async () => {
+      try { reg = await sw.register('sw.js', { updateViaCache: 'none' }); } catch { return short(); }
+      watch(reg.installing); offer();
+      if (!reg.hooked) { reg.hooked = true; reg.addEventListener('updatefound', () => watch(reg.installing)); }
+    };
+    const watch = w => { if (!w || w.seen) return; w.seen = true; w.addEventListener('statechange', () => { if (w.state === 'installed') offer(); if (w.state === 'redundant') short(); }); };
+    // An update waits for a tap. Everything typed or drawn is saved first, and only then does the new version take over.
+    const offer = () => { if (reg.waiting && sw.controller && !asked) tell('A new version is ready. Your saved things stay.', 'Update', (b, me) => {
+      asked = true; b.disabled = true; b.textContent = 'Updating…'; b.previousElementSibling?.remove();
+      document.activeElement?.blur?.(); dispatchEvent(new Event('pagehide'));
+      setTimeout(() => reg.waiting ? reg.waiting.postMessage('update') : location.reload(), 1200);
+      setTimeout(() => { asked = false; me.remove(); tell('The update didn’t start. Close the app, open it again and tap Update.'); }, 15000);
+    }); };
+    sw.addEventListener('controllerchange', () => { if (asked) location.reload(); });
+    await get();
+    sw.ready.then(() => { if (installed && !had && !seen.get('ready')) { seen.set('ready'); tell('Ready. This app now works without internet.', null, null, 6000); } });
+    addEventListener('online', () => { told = false; if (!reg?.active) get(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.active ? reg.update().catch(() => {}) : get(); });
   }
+
+  /* the strip behind the clock and battery takes the color of whatever is at the top of the screen */
+  function tint() {
+    const meta = document.querySelector('meta[name=theme-color]'); if (!meta || !document.elementFromPoint) return;
+    let e = document.elementFromPoint(innerWidth / 2, 1), c = '';
+    while (e && !c) { const b = getComputedStyle(e).backgroundColor; if (b && b !== 'transparent' && !/,\s*0\)$|\/\s*0\)$/.test(b)) c = b; e = e.parentElement; }
+    if (c && meta.content !== c) meta.content = c;
+  }
+  let due; const soon = () => { clearTimeout(due); due = setTimeout(tint, 120); };
+  addEventListener('load', () => {
+    tint(); addEventListener('scroll', soon, { passive: true, capture: true }); addEventListener('resize', soon);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', soon);
+    new MutationObserver(soon).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'open'] });
+  });
   addEventListener('load', start);
   return { ios, installed, save, tell };
 })();
