@@ -1,5 +1,5 @@
 /* Keeps a complete copy of this app on the device. Each version has its own store, and saved files and settings live elsewhere, so an update never touches them. */
-const APP = 'fit', NAME = APP + '-48fe1c3a6c';
+const APP = 'fit', NAME = APP + '-50efaf6b7f';
 const FILES = {
  "fit-data.js": "834912fddf295bd4177f481b488b8671c9c0daafc241d2e8aaaf06a8b4588ae7",
  "fit-ui.js": "55b60db5079e7f5fda2fc470715ed6c2ba5131ae763bcc94aca9280d7cef201d",
@@ -11,7 +11,7 @@ const FILES = {
  "icon-180.png": "7db07e0d92177b7dd7421eabd92614936b28db27a71fea0dfc1d6bb854355c53",
  "icon-192.png": "fd2ded916653a10516ef410f3c802b7f52ad41353a88e8f40efcf47e6df13719",
  "icon-512.png": "dc401c52426cdbfd369a191b798f3ba79f18f0b2aff0b546f578e4d3b6d446df",
- "index.html": "a8411686adf158db85325bf5ccc69dad4ab9508e1b43cd7baca498212ec781bd",
+ "index.html": "5e30c4d6d69226dc92e660c839517158c57a5bcdb1e3b9ed1190a8d0b88da544",
  "licenses.txt": "96a9d785ae17e8e60af307c56f52cafc3dfee0af9eade702e61d8659a06857dd",
  "manifest.webmanifest": "353b6700d3c0d7626194d980bcc2f0f17c99fc2d3c33f561aceebc29326e1d38",
  "phone.js": "9796c3fd464579d32e6ba49c5d5dfb67ad7fce7642fcbd16831dcf8ba7a35eec"
