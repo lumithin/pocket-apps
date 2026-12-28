@@ -4,6 +4,7 @@
 const Q=new URLSearchParams(location.search),app=Q.get('app')||'fit',dark=Q.get('dark')==='1',z=+(Q.get('z')||.9);
 const SETS={a:[[320,568,20,0,0],[375,667,20,0,0],[375,812,47,34,0],[402,874,62,34,0]],b:[[440,956,62,34,0],[382,560,40,24,0],[669,902,40,24,0]],l:[[568,320,0,0,0],[667,375,0,0,0],[844,390,0,21,47],[956,440,0,21,62]]}[Q.get('set')||'a'];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{if(Q.get('reset')){for(const r of await navigator.serviceWorker.getRegistrations())if(r.scope.includes('/next/'))await r.unregister();for(const k of await caches.keys())await caches.delete(k)}
 for(const [w,h,t,b,side] of SETS){
  const f=document.createElement('figure');f.style.cssText=`width:${w*z}px;height:${h*z+16}px`;f.innerHTML=`<figcaption>${w} x ${h}</figcaption><div class="s" style="width:${w}px;height:${h}px;transform:scale(${z});transform-origin:0 0"><div class="b" style="height:${t}px;line-height:${t+6}px">9:41</div><iframe style="top:${t}px;width:${w}px;height:${h-t}px"></iframe>${b?'<div class="h"></div>':''}</div>`;document.body.append(f);
  const i=f.querySelector('iframe'),bar=f.querySelector('.b');i.src=app+'/?frame='+w;
@@ -19,5 +20,5 @@ for(const [w,h,t,b,side] of SETS){
   await wait(1500);d.getElementById('phonebar')?.remove();
   if(Q.get('bar'))x.Phone.tell('A new version is ready. Your saved things stay.','Update',()=>{});
   const paint=()=>{const c=d.querySelector('meta[name=theme-color]').content,p=document.createElement('i');p.style.color=c;document.body.append(p);const m=getComputedStyle(p).color.match(/[\d.]+/g).map(Number);p.remove();f.querySelector('.s').style.background=c;bar.style.color=m[0]*.3+m[1]*.59+m[2]*.11>140?'#000':'#fff';f.querySelector('figcaption').textContent=`${w} x ${h}`+(d.documentElement.scrollWidth>w?' TOO WIDE '+d.documentElement.scrollWidth:'')};setInterval(paint,400);
- }}
+ }}})();
 </script></body></html>
