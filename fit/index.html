@@ -1418,7 +1418,7 @@ const byId={
     moveMsg=t;$("moveMsg").textContent=t;say(t)},
   bringIn:async()=>{let o;try{o=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob($("codeIn").value.trim().replace(/^FIT1:/,"").replace(/\s/g,"")),c=>c.charCodeAt(0))));const M=o?.docs?.measurements;if(!o?.docs||(M!=null&&(typeof M!=="object"||Array.isArray(M)||Object.entries(M).some(([k,v])=>k==="who"?!["m","w","b"].includes(v):["units","refName"].includes(k)?typeof v!=="string":!["number","boolean"].includes(typeof v))||["chest","waist","hip"].some(k=>M[k]!=null&&!(M[k]>10&&M[k]<120)))))throw 0}catch{return toast("That code doesn't look right. Copy the whole code and try again.")}
     if(begun()&&armed!=="bring"){codeIn=$("codeIn").value;armed="bring";render();return}armed="";codeIn="";
-    const S=readShops(Object.entries(o.docs).filter(([k])=>k.startsWith("lists/shops/")).map(([k,v])=>[k.slice(12),v]));try{if(o.docs.measurements&&typeof o.docs.measurements==="object"){me={...o.docs.measurements};await saveMe()}for(const id of Object.keys(shops))if(!S[id])await dropShop(id);for(const id in S)await saveShop(id,S[id])}catch{return toast(NOSAVE)}
+    const S=readShops(Object.entries(o.docs).filter(([k])=>k.startsWith("lists/shops/")).map(([k,v])=>[k.slice(12),v]));try{if(o.docs.measurements&&typeof o.docs.measurements==="object"){me=before({...o.docs.measurements});await saveMe()}for(const id of Object.keys(shops))if(!S[id])await dropShop(id);for(const id in S)await saveShop(id,S[id])}catch{return toast(NOSAVE)}
     moveCode=moveMsg="";sync();go("home");toast(`Brought in ${Object.keys(S).length} ${Object.keys(S).length===1?"brand":"brands"}.`)},
   wipe:async()=>{if(armed!=="wipe"){armed="wipe";render();return}armed="";later=null;msg="";cur=null;q="";scanText="";did={};try{for(const id of Object.keys(shops))await dropShop(id);me={};if(mem)local();else await dbase.doc(`data/users/${userId}/measurements`).delete();moveCode=moveMsg="";begin();toast("Everything is erased.")}catch{toast(NOSAVE)}},
   scode:()=>{setup={step:1,code:true};render(false)},
@@ -1459,6 +1459,7 @@ app.onchange=e=>{const t=e.target;
   if(t.id==="unit"){c.unit=t.value;editSave();render()}};
 app.onkeydown=e=>{if(e.key==="Enter"&&e.target.id==="q"){e.preventDefault();e.target.blur();const b=$("board").querySelectorAll("[data-open]");if(b.length===1)b[0].click();else if(!b.length)$("look")?.click()}};
 app.addEventListener("paste",e=>{if(view==="scan"&&canRead&&e.clipboardData?.files?.length){e.preventDefault();addFiles(e.clipboardData.files)}});
+const before=m=>m&&m.v==null&&(m.chest||m.waist)&&m.room==null&&m.refChest==null&&m.belly==null?{...m,room:4}:m;
 const readShops=docs=>{const n={};for(const[id,v]of docs){const c={};for(const[k,x]of Object.entries(v?.charts||{}))if(ALLK[k]&&Array.isArray(x?.sizes))c[k]=x;
   const tried=(Array.isArray(v?.tried)?v.tried:[]).filter(t=>t&&t.size&&FIT[t.fit]).map(t=>({size:String(t.size).slice(0,30),on:t.on==="bottom"?"bottom":"top",fit:t.fit,...(t.who==="w"?{who:"w"}:{}),...(t.kind==="gown"||KINDS[t.kind]?{kind:t.kind}:{}),...(["snug","loose"].includes(t.feel)?{feel:t.feel}:{}),...(t.note?{note:String(t.note).slice(0,80)}:{})}));
   n[id]={name:String(v?.name||nameOf(id)),charts:c,tried}}return n};
@@ -1473,7 +1474,7 @@ const arrive=()=>{sync();if(view==="load"){if(!begun())begin();else if(!openDraf
   const slow=setTimeout(()=>{if(!ready)$("app").querySelector("p").textContent="Still loading. If this stays, close the app and open it again."},10000);
   const bad=()=>{clearTimeout(slow);if(!ready)$("app").querySelector("p").textContent="Your sizes didn't load. Close the app and open it again."};
   db.collection(`data/users/${id}/lists/shops`).onSnapshot(q=>{if(q.metadata?.fromCache&&!q.docs.length)return;shops=readShops(q.docs.map(s=>[s.id,s.data()]));b=true;both()},bad);
-  db.doc(`data/users/${id}/measurements`).onSnapshot(s=>{if(!s.exists&&s.metadata?.fromCache)return;clearTimeout(slow);me=s.exists?{...s.data()}:view==="setup"?me:{};a=true;both()},bad);
+  db.doc(`data/users/${id}/measurements`).onSnapshot(s=>{if(!s.exists&&s.metadata?.fromCache)return;clearTimeout(slow);me=s.exists?before({...s.data()}):view==="setup"?me:{};a=true;both()},bad);
 })();
 }
 </script></body></html>

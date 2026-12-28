@@ -1,5 +1,5 @@
 /* Keeps a complete copy of this app on the device. Each version has its own store, and saved files and settings live elsewhere, so an update never touches them. */
-const APP = 'fit', NAME = APP + '-15b4a61235';
+const APP = 'fit', NAME = APP + '-c327134bfd';
 const FILES = {
  "fit-data.js": "318fc9154bd5fd8e6b0bff27ce241618f89cf1c9481b48d5e530547d083a97ea",
  "fonts/barlow-condensed-latin-600-normal.woff2": "1db1bfc7c7e6edde1d77eadf04a87b4faa074e79a3b3cf8134fa6d1e0553e3a7",
@@ -11,7 +11,7 @@ const FILES = {
  "icon-192.png": "e71f5ea3f00cb6579ae5056224fcc0416b5fc3ae1cbe505dfc75360249829d02",
  "icon-512.png": "89cf33b5dd65d47f10ce139104febac054635b8d74cacd3d5210f9a6bc613acf",
  "icon-mask.png": "3609474562942fdb5c24b4612d65056a0297cdeeab63abcd4c985575ff85231d",
- "index.html": "0f41350aefab7cec09b6396b486a0dcedd0c7164268951ae6ae2ea793d5ad71c",
+ "index.html": "8f1415b709bc812928303867825909592b63be7c63d5748f8ccce3ae95f25c40",
  "licenses.txt": "cd88b54dbd6ed455bec0cd3f459109a894271cc5877a0a15504744ab2fa41b72",
  "manifest.webmanifest": "d9c8832e2d1df12abfec80c3766edd235b91db8d021990c6e439a645f345bda9",
  "phone.js": "4da64b1a3dca043eb4ec43c4893015d73b6ed67ac5b6ff3d4bfb58233acf3ac2"
