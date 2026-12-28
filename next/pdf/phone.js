@@ -13,7 +13,7 @@ window.Phone = (() => {
     bar.setAttribute('role', 'status');
     bar.id = 'phonebar'; const me = bar, close = make('button', BTN + 'background:#3a3a3c;color:#fff', label ? 'Later' : 'OK');
     close.onclick = () => me.remove();
-    const row = make('div', 'display:flex;gap:8px;margin-left:auto'); row.append(close); bar.append(make('span', 'flex:1 1 180px', text), row);
+    const row = make('div', 'display:flex;gap:8px;margin-left:auto'); row.append(close); bar.append(make('span', 'flex:1 1 180px;text-wrap:balance', text), row);
     if (label) { const b = make('button', BTN + 'background:#fff;color:#111', label); b.onclick = () => act(b, me); row.append(b); }
     document.body.append(bar);
     if (ms) setTimeout(() => me.remove(), ms);

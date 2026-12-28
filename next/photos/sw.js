@@ -1,5 +1,5 @@
 /* Keeps a complete copy of this app on the device. Each version has its own store, and saved files and settings live elsewhere, so an update never touches them. */
-const APP = 'photos', NAME = APP + '-972b29259f';
+const APP = 'photos', NAME = APP + '-975b811660';
 const FILES = {
  "fonts/gabarito-latin-500-normal.woff2": "22aed4cee5be31d7345329d1e5da53e739f670e9726d4ddc49d08aa80cc87fcb",
  "fonts/gabarito-latin-700-normal.woff2": "ee9f3b6b93023fe5fde50ba1cb3772ccf1df9db05adff0e0673ca394def721a3",
@@ -7,10 +7,10 @@ const FILES = {
  "icon-192.png": "48842803cc0a567404cc3f955f40b8ac1afde5c7ed3e5c2bce4ab2b8cf45441e",
  "icon-512.png": "1d4294365c4752bd455ed68c729d505765dd84bf52a8e2436b181b262b966641",
  "icon-mask.png": "b5af0bac51e778a2cecd608ce6b0c503ebeb02fd67d8c90ed248b9f14b3068ad",
- "index.html": "eb63195e99187ba1d5be6585176750b8b821b4119330c9e0fcb2ab95a1a89d2c",
+ "index.html": "86e46a11963691cb5ca024970bbcaa0001af9d330a19b15d30e05cf7fd33d5d2",
  "licenses.txt": "2ce8d984d5f0aeda261013e1540e7b240ca5e22f7fc352c740d4842a2e69bd4b",
  "manifest.webmanifest": "6533b88638686e67534fda2eb707e4def581e91028a1403134d5cc70b7ecce12",
- "phone.js": "9addaff8e8266252fa015dcb30e92507107f1ab800cbd49a21215a75f20eb1bf"
+ "phone.js": "4207c53981095835ebb3b449412dc4ab003d6a6831b51aedf0994ceb37431e31"
 };
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 self.addEventListener('install', e => e.waitUntil((async () => {
