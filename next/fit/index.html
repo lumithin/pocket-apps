@@ -138,6 +138,7 @@ html{background:var(--bg)}button,a,summary,label,select{touch-action:manipulatio
 body{--lift:84px}body:not(:has(.tabs,.stick)){--lift:0px}
 body:has(.cover.full) #phonebar{top:calc(10px + env(safe-area-inset-top));bottom:auto!important}
 @media(max-height:640px) and (orientation:portrait){.cover.full>img+.in{padding-top:calc(18px + env(safe-area-inset-top))!important}.cover.full>.in:last-child{padding-bottom:calc(16px + env(safe-area-inset-bottom))!important}}
+@media(min-aspect-ratio:13/20) and (orientation:portrait){.cover.full>img{object-position:50% 0!important}}
 @media(orientation:landscape) and (max-height:480px){body{--lift:64px}}
 </style></head><body>
 <div id="app"></div><p id="live" role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
