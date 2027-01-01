@@ -1,13 +1,13 @@
 {
- "id": "./",
+ "id": "/pocket-apps/fit/",
  "lang": "en",
  "name": "Will it fit me?",
  "short_name": "Will it fit?",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#dd2f23",
- "theme_color": "#dd2f23",
+ "background_color": "#ffffff",
+ "theme_color": "#ffffff",
  "icons": [
   {
    "src": "icon-192.png",

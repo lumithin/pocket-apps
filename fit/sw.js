@@ -1,16 +1,15 @@
 /* Keeps a complete copy of this app on the device. Each version has its own store, and saved files and settings live elsewhere, so an update never touches them. */
-const APP = 'fit', NAME = APP + '-85857264c7';
+const APP = 'fit', NAME = APP + '-76d4e0d1c7';
 const FILES = {
  "fit-data.js": "a52c4f9d888fab760f7442c8d2197ba6282a087c83726254ff0e2367e546da06",
- "fonts/bodoni-moda-latin-opsz-normal.woff2": "5b38f2a5b3125d6562e82213b52f59f8abcc2e3bbd6655336e3fa07e2239643b",
- "fonts/instrument-sans-latin-wght-normal.woff2": "b9cbb9d1f8cd2a9e55ce9e6972a0841102f9a748b9954410583501402cb3758c",
- "icon-180.png": "dd655d51ab690227a67f53381645a69262c1aeeb110de7bc310c4f1a9f930b7d",
- "icon-192.png": "8e0a4fffc228a4f6a8b1253eb1362b974702905fbe1657bcb2bc95eb0377aa6b",
- "icon-512.png": "0fd19a5c6784b184cc4750780fa6f73709ab38d5b773efcd04dc7ee494692ac7",
- "icon-mask.png": "f360a7fa3ec3dceb88598dcffeb4aac7142b503b95a36dec1ab687f1cc4f0c9f",
- "index.html": "63ddedb8c160fd8c0874623e06eac33151db9ee4b82f7f5d0956ded5cf65d1a4",
- "licenses.txt": "c87600a03d8bd214073eaeda13050a01797f1cf7c50f77b71406f9b77112ee13",
- "manifest.webmanifest": "e3111444ebf3d00914966dae843ad2ce2ee8506af433cc188276c808c33b0809",
+ "fonts/archivo-latin.woff2": "e3a28eade21a900c7155a247757f4b2834c07bb7ef07ad7efa55cebaac1e8f5e",
+ "icon-180.png": "f312f1259ea1bd0b1ae1b30979f1814548baecc67db90674dd93b4b5995c37cf",
+ "icon-192.png": "841abd93ef948b10546e2583c8a1fe50d39078d714f6f76534c1757cb5a7d803",
+ "icon-512.png": "d602748a0845af57265920ea990cc0c55d224e7c30f7c4911338b71ecb8841f9",
+ "icon-mask.png": "ed474f0307a0e6591ec7c20f109b5138af0a5520800d8512076c330d31b6b5e9",
+ "index.html": "eb1751db633886940cb10e97faa8b4b2b1b1abdc9e9d16451148ce75ba69079c",
+ "licenses.txt": "6bcfbc350eae21fd54d528d96fc7617ec89c4beb52016b8bd3e92da74db4fa58",
+ "manifest.webmanifest": "133e8096b95f74c3adefcce73e584b1b2f27c354662179a6c93d44019489fef3",
  "phone.js": "d74234f03839df3d58b43a4fdd1d27340f6b0894b7d23f75bf674dc5332f9cc8"
 };
 // Big parts that are fetched only when first needed (phone.js puts them here, checked). The store is shared by all versions, so an update doesn't download them again.
